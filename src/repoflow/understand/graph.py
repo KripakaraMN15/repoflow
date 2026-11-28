@@ -4,6 +4,7 @@ Per-file facts (line count, raw imports, function complexities) are cached in me
 (path, size, mtime), so repeated tool calls and new commits only re-read changed files.
 The ast trees themselves are not kept, which bounds memory on large repos.
 """
+
 from __future__ import annotations
 
 import ast
@@ -21,11 +22,11 @@ RawImport = tuple
 
 @dataclass
 class ModuleNode:
-    name: str                       # dotted module name, e.g. "pkg.sub.mod"
-    path: str                       # repo-relative file path
+    name: str  # dotted module name, e.g. "pkg.sub.mod"
+    path: str  # repo-relative file path
     lines: int
     is_test: bool
-    parsed: bool = True             # False when the file does not parse
+    parsed: bool = True  # False when the file does not parse
     imports: set[str] = field(default_factory=set)
     complexities: list[FunctionComplexity] = field(default_factory=list)
     raw_imports: tuple[RawImport, ...] = ()
@@ -35,7 +36,7 @@ class ModuleNode:
 class ImportGraph:
     modules: dict[str, ModuleNode]
     unparsable: list[str]
-    line_counts: dict[str, int] = field(default_factory=dict)   # rel path -> lines, every .py file
+    line_counts: dict[str, int] = field(default_factory=dict)  # rel path -> lines, every .py file
 
     def production(self) -> dict[str, ModuleNode]:
         return {n: m for n, m in self.modules.items() if not m.is_test}
@@ -131,7 +132,7 @@ def _from_base(level: int, module: str | None, mod: ModuleNode) -> str:
     if not mod.path.endswith("__init__.py"):
         package = package[:-1]
     keep = len(package) - (level - 1)
-    base = package[:max(keep, 0)]
+    base = package[: max(keep, 0)]
     if module:
         base.append(module)
     return ".".join(base)
@@ -188,8 +189,15 @@ def _assemble(py: list[FileEntry]) -> ImportGraph:
             continue
         if not facts.parsed:
             unparsable.append(e.rel)
-        modules[name] = ModuleNode(name, e.rel, facts.lines, is_test_path(e.rel), facts.parsed,
-                                   complexities=list(facts.complexities), raw_imports=facts.raw_imports)
+        modules[name] = ModuleNode(
+            name,
+            e.rel,
+            facts.lines,
+            is_test_path(e.rel),
+            facts.parsed,
+            complexities=list(facts.complexities),
+            raw_imports=facts.raw_imports,
+        )
     for mod in modules.values():
         if mod.parsed:
             mod.imports = _imports_of(mod, modules)

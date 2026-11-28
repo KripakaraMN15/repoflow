@@ -1,4 +1,5 @@
 """Tests for the teach module: card rendering (snapshot-style), ledger tools, prompts, registration."""
+
 from __future__ import annotations
 
 import json
@@ -6,27 +7,30 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from conftest import commit_all, copy_repo, run_git
 
+from conftest import commit_all, copy_repo, run_git
 from repoflow.core.models import Evidence, Finding, FixOption, Location
 from repoflow.core.workspace import RepoFlowError, repo_path
 from repoflow.teach import cards, prompts, tools
 
 REPO = "demo/proj"
-SOURCE = "\n".join(
-    [
-        "def mean(xs):",
-        '    """Average of xs."""',
-        "    total = 0",
-        "    for x in xs:",
-        "        total += x",
-        "    return total / len(xs)",
-        "",
-        "",
-        "def first(xs):",
-        "    return xs[0]",
-    ]
-) + "\n"
+SOURCE = (
+    "\n".join(
+        [
+            "def mean(xs):",
+            '    """Average of xs."""',
+            "    total = 0",
+            "    for x in xs:",
+            "        total += x",
+            "    return total / len(xs)",
+            "",
+            "",
+            "def first(xs):",
+            "    return xs[0]",
+        ]
+    )
+    + "\n"
+)
 
 
 def _build(root: Path) -> None:
@@ -46,18 +50,32 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repo_template) -> Path
 
 def _full_finding() -> Finding:
     return Finding(
-        id="F-001", repo=REPO, title="mean() crashes on empty list", source="test",
-        severity="high", confidence="high", status="confirmed",
+        id="F-001",
+        repo=REPO,
+        title="mean() crashes on empty list",
+        source="test",
+        severity="high",
+        confidence="high",
+        status="confirmed",
         location=Location(file="pkg/stats.py", line=6, function="mean"),
-        introduced_in="0123456789abcdef", what="ZeroDivisionError for [].",
-        why="len([]) is 0 and nothing guards it.", repro="pytest tests/test_stats.py::test_empty",
+        introduced_in="0123456789abcdef",
+        what="ZeroDivisionError for [].",
+        why="len([]) is 0 and nothing guards it.",
+        repro="pytest tests/test_stats.py::test_empty",
         fix_options=[
             FixOption("Raise ValueError", "Check for empty input first.", "Callers must handle it.", True),
             FixOption("Return 0.0", "Treat empty as zero.", "Hides bad input."),
         ],
         lesson="Guard the empty case before dividing by a length.",
-        evidence=[Evidence(commit="abcdef1234567890", command="pytest -x", exit_code=1,
-                           output_excerpt="ZeroDivisionError", captured_at="2026-01-01T00:00:00+00:00")],
+        evidence=[
+            Evidence(
+                commit="abcdef1234567890",
+                command="pytest -x",
+                exit_code=1,
+                output_excerpt="ZeroDivisionError",
+                captured_at="2026-01-01T00:00:00+00:00",
+            )
+        ],
     )
 
 
@@ -118,6 +136,7 @@ ZeroDivisionError
 
 # ---------- pure rendering ----------
 
+
 def test_snippet_marks_line_and_bounds() -> None:
     out = cards.snippet(SOURCE, 1, radius=1)
     assert out.splitlines() == [">> 1 | def mean(xs):", '   2 |     """Average of xs."""']
@@ -167,17 +186,30 @@ def test_report_has_table_and_escapes_pipes() -> None:
 
 # ---------- ledger tools ----------
 
+
 def _record(**kw) -> dict:
-    args = dict(repo=REPO, title="mean() crashes on empty list", source="test", file="pkg/stats.py",
-                line=6, function="mean", what="ZeroDivisionError", evidence_command="pytest -x",
-                evidence_output="E ZeroDivisionError", evidence_exit_code=1, severity="high")
+    args = dict(
+        repo=REPO,
+        title="mean() crashes on empty list",
+        source="test",
+        file="pkg/stats.py",
+        line=6,
+        function="mean",
+        what="ZeroDivisionError",
+        evidence_command="pytest -x",
+        evidence_output="E ZeroDivisionError",
+        evidence_exit_code=1,
+        severity="high",
+    )
     args.update(kw)
     return tools.record_finding(**args)
 
 
 def test_record_stamps_evidence_with_head_commit(repo: Path) -> None:
     out = _record()
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
     assert out["id"] == "F-001"
     assert out["repo"] == REPO
     assert out["location"] == {"file": "pkg/stats.py", "line": 6, "end_line": None, "function": "mean"}
@@ -193,16 +225,19 @@ def test_record_without_command_requires_low_confidence(repo: Path) -> None:
     assert _record(evidence_command=None, confidence="low")["evidence"] == []
 
 
-@pytest.mark.parametrize("kw, msg", [
-    ({"source": "guess"}, "source='guess'"),
-    ({"severity": "huge"}, "severity='huge'"),
-    ({"file": "pkg/nope.py"}, "does not exist"),
-    ({"file": "../outside.py"}, "outside the repo"),
-    ({"line": 999}, "out of range"),
-    ({"line": None}, "without line"),
-    ({"file": None}, "without file"),
-    ({"title": "  "}, "title is empty"),
-])
+@pytest.mark.parametrize(
+    "kw, msg",
+    [
+        ({"source": "guess"}, "source='guess'"),
+        ({"severity": "huge"}, "severity='huge'"),
+        ({"file": "pkg/nope.py"}, "does not exist"),
+        ({"file": "../outside.py"}, "outside the repo"),
+        ({"line": 999}, "out of range"),
+        ({"line": None}, "without line"),
+        ({"file": None}, "without file"),
+        ({"title": "  "}, "title is empty"),
+    ],
+)
 def test_record_validation(repo: Path, kw: dict, msg: str) -> None:
     with pytest.raises(RepoFlowError, match=msg):
         _record(**kw)
@@ -212,9 +247,14 @@ def test_update_list_get(repo: Path) -> None:
     _record()
     _record(title="unverified", evidence_command=None, confidence="low", file=None, line=None)
     out = tools.update_finding(
-        REPO, "F-001", status="confirmed", why="no guard", lesson="guard empties",
+        REPO,
+        "F-001",
+        status="confirmed",
+        why="no guard",
+        lesson="guard empties",
         fix_options=[{"title": "A", "description": "d", "tradeoff": "t", "recommended": True}],
-        evidence_command="pytest -x -k empty", evidence_output="1 failed",
+        evidence_command="pytest -x -k empty",
+        evidence_output="1 failed",
     )
     assert out["status"] == "confirmed"
     assert len(out["evidence"]) == 2
@@ -232,8 +272,11 @@ def test_update_moves_location_and_validates(repo: Path) -> None:
     out = tools.update_finding(REPO, "F-001", line=10, function="first")
     assert out["location"]["line"] == 10 and out["location"]["function"] == "first"
     with pytest.raises(RepoFlowError, match="at most one"):
-        tools.update_finding(REPO, "F-001", fix_options=[
-            {"title": "a", "description": "", "tradeoff": "", "recommended": True}] * 2)
+        tools.update_finding(
+            REPO,
+            "F-001",
+            fix_options=[{"title": "a", "description": "", "tradeoff": "", "recommended": True}] * 2,
+        )
     with pytest.raises(RepoFlowError, match="Bad fix_options"):
         tools.update_finding(REPO, "F-001", fix_options=[{"title": "a"}])
     with pytest.raises(RepoFlowError, match="status='done'"):
@@ -284,10 +327,11 @@ def test_findings_resource_json(repo: Path) -> None:
 
 # ---------- prompts + registration ----------
 
+
 def test_prompts_mention_key_steps() -> None:
     assert "record_finding" in prompts.audit_repo(REPO)
     assert "export_report" in prompts.audit_repo(REPO)
-    assert 'update_finding' in prompts.explain_bug(REPO, "F-001")
+    assert "update_finding" in prompts.explain_bug(REPO, "F-001")
 
 
 def test_register_exposes_tools_resource_prompts() -> None:
@@ -299,8 +343,14 @@ def test_register_exposes_tools_resource_prompts() -> None:
 
     async def check() -> None:
         names = {t.name for t in await server.list_tools()}
-        assert names == {"record_finding", "update_finding", "list_findings", "get_finding",
-                         "explain_finding", "export_report"}
+        assert names == {
+            "record_finding",
+            "update_finding",
+            "list_findings",
+            "get_finding",
+            "explain_finding",
+            "export_report",
+        }
         assert {p.name for p in await server.list_prompts()} == {"audit_repo", "explain_bug"}
         templates = await server.list_resource_templates()
         assert any(t.uri_template == "findings://{owner}/{name}" for t in templates)

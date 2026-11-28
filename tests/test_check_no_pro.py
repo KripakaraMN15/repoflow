@@ -1,4 +1,5 @@
 """Tests for scripts/check_no_pro.py. Pro words are built with rot13 so this file is clean."""
+
 from __future__ import annotations
 
 import codecs
@@ -21,8 +22,8 @@ def r13(s: str) -> str:
     return codecs.decode(s, "rot13")
 
 
-PRO_TOOL = r13("perngr_chyy_erdhrfg")         # a Pro tool name
-PRO_CONCEPT = r13("haqrefgnaqvat tngr")        # a two-word Pro concept
+PRO_TOOL = r13("perngr_chyy_erdhrfg")  # a Pro tool name
+PRO_CONCEPT = r13("haqrefgnaqvat tngr")  # a two-word Pro concept
 PRO_IMPORT = r13("sebz ercbsybj.tngr vzcbeg yrqtre")
 PRO_PKG = r13("ercbsybj_ceb")
 
@@ -42,9 +43,15 @@ def run(root: Path, *args: str) -> tuple[int, list[str]]:
 
 # --- hits -----------------------------------------------------------------------
 
+
 def test_clean_tree_passes(tmp_path):
-    make(tmp_path, {"src/repoflow/core/models.py": 'FindingSource = Literal["test", "fuzz"]\n',
-                    "README.md": "Contribute and review code. Use dry_run. Run guards.\n"})
+    make(
+        tmp_path,
+        {
+            "src/repoflow/core/models.py": 'FindingSource = Literal["test", "fuzz"]\n',
+            "README.md": "Contribute and review code. Use dry_run. Run guards.\n",
+        },
+    )
     assert run(tmp_path) == (0, [])
 
 
@@ -55,17 +62,30 @@ def test_pro_import_hit(tmp_path):
     assert any(h.startswith("src/repoflow/policy/tools.py:2: [I1]") for h in hits)
 
 
-@pytest.mark.parametrize("line", [r13("sebz .shmm vzcbeg shmm"), r13("vzcbeg ercbsybj.fnaqobk.shmm"),
-                                  f"import {PRO_PKG}", r13("sebz ercbsybj.fnaqobk vzcbeg qbpxre, shmm"),
-                                  r13("sebz ercbsybj vzcbeg tngr"), r13("sebz . vzcbeg shmm")])
+@pytest.mark.parametrize(
+    "line",
+    [
+        r13("sebz .shmm vzcbeg shmm"),
+        r13("vzcbeg ercbsybj.fnaqobk.shmm"),
+        f"import {PRO_PKG}",
+        r13("sebz ercbsybj.fnaqobk vzcbeg qbpxre, shmm"),
+        r13("sebz ercbsybj vzcbeg tngr"),
+        r13("sebz . vzcbeg shmm"),
+    ],
+)
 def test_other_import_patterns(tmp_path, line):
     make(tmp_path, {"src/repoflow/sandbox/tools.py": line + "\n"})
     assert run(tmp_path)[0] == 1
 
 
 def test_lite_imports_ok(tmp_path):
-    make(tmp_path, {"src/repoflow/sandbox/tools.py": "from repoflow.sandbox import docker\nfrom . import tools\n"
-                    "from repoflow.core.models import FindingSource\n"})
+    make(
+        tmp_path,
+        {
+            "src/repoflow/sandbox/tools.py": "from repoflow.sandbox import docker\nfrom . import tools\n"
+            "from repoflow.core.models import FindingSource\n"
+        },
+    )
     assert run(tmp_path) == (0, [])
 
 
@@ -91,11 +111,23 @@ def test_run_id_hit(tmp_path):
     assert run(tmp_path)[0] == 1
 
 
-@pytest.mark.parametrize("rel", [
-    "src/repoflow/gate/__init__.py", "src/repoflow/sandbox/fuzz.py", r13("fep/ercbsybj/fnaqobk/_shmm_unearff.cl"),
-    "eval/run.py", "tests/test_gate.py", "tests/test_review_triage.py", "tests/test_guardrail_regressions_x.py",
-    "CLAUDE.md", "split-plan.md", "LICENSE-PRO", ".env", "pkg.egg-info/PKG-INFO",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "src/repoflow/gate/__init__.py",
+        "src/repoflow/sandbox/fuzz.py",
+        r13("fep/ercbsybj/fnaqobk/_shmm_unearff.cl"),
+        "eval/run.py",
+        "tests/test_gate.py",
+        "tests/test_review_triage.py",
+        "tests/test_guardrail_regressions_x.py",
+        "CLAUDE.md",
+        "split-plan.md",
+        "LICENSE-PRO",
+        ".env",
+        "pkg.egg-info/PKG-INFO",
+    ],
+)
 def test_forbidden_paths(tmp_path, rel):
     make(tmp_path, {rel: "\n"})
     code, hits = run(tmp_path)
@@ -109,8 +141,15 @@ def test_forbidden_dir_reported_once_not_entered(tmp_path):
 
 
 def test_lite_paths_ok(tmp_path):
-    make(tmp_path, {"src/repoflow/sandbox/docker.py": "\n", "tests/test_policy.py": "\n",
-                    "tests/test_sandbox.py": "\n", "src/repoflow/teach/cards.py": "\n"})
+    make(
+        tmp_path,
+        {
+            "src/repoflow/sandbox/docker.py": "\n",
+            "tests/test_policy.py": "\n",
+            "tests/test_sandbox.py": "\n",
+            "src/repoflow/teach/cards.py": "\n",
+        },
+    )
     assert run(tmp_path) == (0, [])
 
 
@@ -127,13 +166,20 @@ def test_explicit_file_list(tmp_path):
 
 def test_scanner_and_draft_are_clean():
     root = SCRIPT.parent.parent
-    hits = cnp.scan(root, [str(p) for p in root.rglob("*")
-                           if p.is_file() and not any(x in p.parts for x in ("__pycache__", ".pytest_cache"))],
-                    allow=cnp.load_allow(root / cnp.ALLOW_FILE))
+    hits = cnp.scan(
+        root,
+        [
+            str(p)
+            for p in root.rglob("*")
+            if p.is_file() and not any(x in p.parts for x in ("__pycache__", ".pytest_cache"))
+        ],
+        allow=cnp.load_allow(root / cnp.ALLOW_FILE),
+    )
     assert hits == []
 
 
 # --- allow-list -----------------------------------------------------------------
+
 
 def test_allow_by_rule_id(tmp_path):
     make(tmp_path, {"docs/x.md": PRO_TOOL})
@@ -143,8 +189,14 @@ def test_allow_by_rule_id(tmp_path):
 
 
 def test_allow_by_word_is_path_scoped(tmp_path):
-    make(tmp_path, {"docs/x.md": PRO_TOOL, "src/y.py": PRO_TOOL,
-                    "scripts/leak_allow.txt": f"docs/* | {PRO_TOOL.upper()} | reason\n"})
+    make(
+        tmp_path,
+        {
+            "docs/x.md": PRO_TOOL,
+            "src/y.py": PRO_TOOL,
+            "scripts/leak_allow.txt": f"docs/* | {PRO_TOOL.upper()} | reason\n",
+        },
+    )
     code, hits = run(tmp_path)
     assert code == 1 and len(hits) == 1 and hits[0].startswith("src/y.py")
 
@@ -156,6 +208,7 @@ def test_bad_allow_line_is_usage_error(tmp_path):
 
 
 # --- CLI exit codes ---------------------------------------------------------------
+
 
 def cli(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True, cwd=cwd)
@@ -184,7 +237,9 @@ def test_cli_exit_2_bad_root_and_bad_allow(tmp_path):
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
 def test_cli_staged_reads_index(tmp_path):
-    g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+    def g(*a):
+        return subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+
     g("init", "-q")
     make(tmp_path, {"a.md": PRO_TOOL + "\n", "b.md": "fine\n"})
     g("add", "a.md")

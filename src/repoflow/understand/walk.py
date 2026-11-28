@@ -1,4 +1,5 @@
 """Walk a repo's files while skipping VCS, virtualenvs, caches and build output."""
+
 from __future__ import annotations
 
 import os
@@ -7,16 +8,28 @@ from pathlib import Path
 from typing import NamedTuple
 
 SKIP_DIRS = {
-    ".git", ".rfvenv", "venv", ".venv", "env", "node_modules", "build", "dist",
-    "__pycache__", ".tox", ".nox", ".eggs", "site-packages", "htmlcov",
+    ".git",
+    ".rfvenv",
+    "venv",
+    ".venv",
+    "env",
+    "node_modules",
+    "build",
+    "dist",
+    "__pycache__",
+    ".tox",
+    ".nox",
+    ".eggs",
+    "site-packages",
+    "htmlcov",
 }
 
 TEST_DIR_NAMES = {"tests", "test", "testing"}
 
 
 class FileEntry(NamedTuple):
-    path: Path        # absolute (root-joined) path
-    rel: str          # repo-relative, forward slashes
+    path: Path  # absolute (root-joined) path
+    rel: str  # repo-relative, forward slashes
     size: int
     mtime_ns: int
 
@@ -67,8 +80,11 @@ def iter_entries(root: Path) -> Iterator[FileEntry]:
             except OSError:
                 continue
             yield FileEntry(Path(e.path), prefix + e.name, st.st_size, st.st_mtime_ns)
-        keep = [d for d in sorted(dirs, key=lambda x: x.name)
-                if not os.path.exists(os.path.join(d.path, "pyvenv.cfg"))]
+        keep = [
+            d
+            for d in sorted(dirs, key=lambda x: x.name)
+            if not os.path.exists(os.path.join(d.path, "pyvenv.cfg"))
+        ]
         stack.extend((d.path, f"{prefix}{d.name}/") for d in reversed(keep))
 
 

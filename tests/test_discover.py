@@ -1,12 +1,13 @@
 """Tests for repoflow.discover: pure parsers plus end-to-end tool runs on tiny local git repos."""
+
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
 import pytest
-from conftest import commit_all, copy_repo, run_git
 
+from conftest import commit_all, copy_repo, run_git
 from repoflow.core.proc import ProcResult
 from repoflow.core.workspace import RepoFlowError, repo_path
 from repoflow.discover import parsers, tools
@@ -77,11 +78,16 @@ pkg/c.py:3:5: error: Name "y" is not defined  [name-defined]
 
 # ---------------------------------------------------------------- parsers
 
+
 def test_parse_junit_xunit1_counts_and_ids():
     report = parsers.parse_junit(JUNIT_XUNIT1)
     assert report is not None
-    assert (report.count("passed"), report.count("failed"), report.count("error"),
-            report.count("skipped")) == (1, 2, 1, 1)
+    assert (
+        report.count("passed"),
+        report.count("failed"),
+        report.count("error"),
+        report.count("skipped"),
+    ) == (1, 2, 1, 1)
     ids = [c.test_id for c in report.cases]
     assert ids[1] == "tests/test_calc.py::test_div"
     assert ids[2] == "tests/test_calc.py::TestOps::test_mul[2]"
@@ -93,7 +99,9 @@ def test_parse_junit_xunit2_uses_is_file_then_uppercase_heuristic():
     files = {"tests/unit/test_api.py"}
     report = parsers.parse_junit(JUNIT_XUNIT2, is_file=files.__contains__)
     assert [c.test_id for c in report.cases] == [
-        "tests/unit/test_api.py::TestClient::test_get", "tests/unit/test_api.py::test_post"]
+        "tests/unit/test_api.py::TestClient::test_get",
+        "tests/unit/test_api.py::test_post",
+    ]
     heuristic = parsers.parse_junit(JUNIT_XUNIT2)
     assert heuristic.cases[0].test_id == "tests/unit/test_api.py::TestClient::test_get"
 
@@ -104,7 +112,9 @@ def test_parse_junit_rejects_bad_input(bad):
 
 
 def test_parse_junit_empty_classname_keeps_name():
-    xml = '<testsuite><testcase classname="" name="tests/test_x.py"><error message="e"/></testcase></testsuite>'
+    xml = (
+        '<testsuite><testcase classname="" name="tests/test_x.py"><error message="e"/></testcase></testsuite>'
+    )
     assert parsers.parse_junit(xml).cases[0].test_id == "tests/test_x.py"
 
 
@@ -125,19 +135,28 @@ def test_bug_location_native_absolute_ignores_site_packages():
 
 
 def test_bug_location_windows_and_docker_paths():
-    tb = ('File "C:\\ws\\demo\\proj\\pkg\\m.py", line 3, in f\n'
-          "/repo/pkg/deep.py:8: in g\n/usr/lib/python3.12/json/decoder.py:337: in decode")
+    tb = (
+        'File "C:\\ws\\demo\\proj\\pkg\\m.py", line 3, in f\n'
+        "/repo/pkg/deep.py:8: in g\n/usr/lib/python3.12/json/decoder.py:337: in decode"
+    )
     loc = parsers.bug_location(tb, ("C:\\ws\\demo\\proj", "/repo"))
     assert (loc.file, loc.line) == ("pkg/deep.py", 8)
     only_win = parsers.bug_location(tb.splitlines()[0], ("c:/WS/demo/proj",))
     assert only_win.file == "pkg/m.py"
 
 
-@pytest.mark.parametrize("path,expected", [
-    ("tests/test_a.py", True), ("pkg/test_a.py", True), ("pkg/a_test.py", True),
-    ("conftest.py", True), ("test/helpers.py", True), ("pkg/testing_utils.py", False),
-    ("src/pkg/core.py", False),
-])
+@pytest.mark.parametrize(
+    "path,expected",
+    [
+        ("tests/test_a.py", True),
+        ("pkg/test_a.py", True),
+        ("pkg/a_test.py", True),
+        ("conftest.py", True),
+        ("test/helpers.py", True),
+        ("pkg/testing_utils.py", False),
+        ("src/pkg/core.py", False),
+    ],
+)
 def test_is_test_file(path, expected):
     assert parsers.is_test_file(path) is expected
 
@@ -169,15 +188,21 @@ def test_parse_pytest_stdout_fallback():
 def test_parse_pyflakes_codes():
     issues = parsers.parse_pyflakes(PYFLAKES_OUT)
     assert [(i["file"], i["line"], i["code"]) for i in issues] == [
-        ("pkg/a.py", 1, "F401"), ("pkg/a.py", 5, "F821"), ("pkg/b.py", 3, "F841"), ("pkg/b.py", 9, "F811")]
+        ("pkg/a.py", 1, "F401"),
+        ("pkg/a.py", 5, "F821"),
+        ("pkg/b.py", 3, "F841"),
+        ("pkg/b.py", 9, "F811"),
+    ]
     assert all(i["tool"] == "pyflakes" for i in issues)
 
 
 def test_parse_mypy():
     issues = parsers.parse_mypy(MYPY_OUT)
     assert [(i["file"], i["line"], i["code"], i["severity"]) for i in issues] == [
-        ("pkg/a.py", 10, "return-value", "error"), ("pkg/a.py", 11, "note", "note"),
-        ("pkg/c.py", 3, "name-defined", "error")]
+        ("pkg/a.py", 10, "return-value", "error"),
+        ("pkg/a.py", 11, "note", "note"),
+        ("pkg/c.py", 3, "name-defined", "error"),
+    ]
     assert issues[0]["message"].startswith("Incompatible return value")
 
 
@@ -190,11 +215,14 @@ def test_classify():
 
 # ---------------------------------------------------------------- tool fixtures
 
+
 def _build(root: Path) -> None:
     (root / "calc").mkdir(parents=True)
     (root / "tests").mkdir()
     (root / "calc" / "__init__.py").write_text("")
-    (root / "calc" / "core.py").write_text("def add(a, b):\n    return a + b\n\n\ndef div(a, b):\n    return a / b\n")
+    (root / "calc" / "core.py").write_text(
+        "def add(a, b):\n    return a + b\n\n\ndef div(a, b):\n    return a / b\n"
+    )
     (root / "tests" / "test_calc.py").write_text(
         "import sys, os\nsys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))\n"
         "from calc.core import add, div\n\n"
@@ -202,7 +230,8 @@ def _build(root: Path) -> None:
         "def test_div():\n    assert div(1, 0) == 0\n\n"
         "def test_flaky():\n    p = os.environ['RF_TEST_FLAKY_COUNTER']\n"
         "    n = int(open(p).read()) if os.path.exists(p) else 0\n"
-        "    open(p, 'w').write(str(n + 1))\n    assert n % 2 == 0\n")
+        "    open(p, 'w').write(str(n + 1))\n    assert n % 2 == 0\n"
+    )
     run_git(root, "init", "-q")
     commit_all(root, "init")
 
@@ -247,8 +276,11 @@ def test_run_tests_requires_env(repo, monkeypatch):
 
 
 def test_detect_flaky_tests(repo):
-    data = tools.detect_flaky_tests(REPO, ["tests/test_calc.py::test_flaky", "tests/test_calc.py::test_div",
-                                           "tests/test_calc.py::nope"], runs=2)
+    data = tools.detect_flaky_tests(
+        REPO,
+        ["tests/test_calc.py::test_flaky", "tests/test_calc.py::test_div", "tests/test_calc.py::nope"],
+        runs=2,
+    )
     by_id = {t["test_id"]: t for t in data["tests"]}
     assert by_id["tests/test_calc.py::test_flaky"]["classification"] == "flaky"
     assert by_id["tests/test_calc.py::test_flaky"]["outcomes"] == ["passed", "failed"]
@@ -303,8 +335,17 @@ def test_run_static_analysis_parses_and_filters(repo, monkeypatch):
 @pytest.mark.parametrize("code", [137, -9, 139, None])
 def test_next_steps_reports_crash_not_pass(code):
     from repoflow.core.models import TestRunResult
-    empty = TestRunResult(command="pytest", commit="c" * 40, passed=3, failed=0, errors=0,
-                          skipped=0, duration_s=1.0, failures=[])
+
+    empty = TestRunResult(
+        command="pytest",
+        commit="c" * 40,
+        passed=3,
+        failed=0,
+        errors=0,
+        skipped=0,
+        duration_s=1.0,
+        failures=[],
+    )
     steps = tools._test_next_steps(empty, ProcResult(["pytest"], code, "", "Killed", 1.0))
     assert "crashed or was killed" in steps[0]
     assert not any("All selected tests pass" in s for s in steps)
@@ -332,6 +373,7 @@ def test_run_static_analysis_flags_timeout(repo, monkeypatch):
 
 def test_register_adds_tools():
     from mcp.server.mcpserver import MCPServer
+
     server = MCPServer("t")
     tools.register(server)
     names = {t.name for t in server._tool_manager.list_tools()}

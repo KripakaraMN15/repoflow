@@ -14,6 +14,7 @@ Exceptions go in scripts/leak_allow.txt, one per line:
 The rule lists below are rot13-encoded so this file does not trip itself and
 does not publish Pro names in plain text.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,13 +36,22 @@ def _d(s: str) -> str:
 
 # Forbidden import patterns (.py files only, case-sensitive).
 IMPORT_RULES: list[tuple[str, re.Pattern[str]]] = [
-    ("I1", re.compile(_d(r"ercbsybj\.(ybpnyvmr|haqrefgnaqvat|tngr|pbagevohgr|qvfpybfher|erivrj|riny|shmm)\o"))),
+    (
+        "I1",
+        re.compile(_d(r"ercbsybj\.(ybpnyvmr|haqrefgnaqvat|tngr|pbagevohgr|qvfpybfher|erivrj|riny|shmm)\o")),
+    ),
     ("I2", re.compile(_d("ercbsybj_ceb"))),
     ("I3", re.compile(_d(r"fnaqobk\.shmm|sebz \.shmm|_shmm_unearff"))),
     # "from repoflow import <pro>", "from repoflow.sandbox import <fuzz>", "from . import <fuzz>"
-    ("I4", re.compile(_d(
-        r"^\f*sebz\f+ercbsybj(\.fnaqobk)?\f+vzcbeg\f+.*\o(ybpnyvmr|haqrefgnaqvat|tngr|pbagevohgr|"
-        r"qvfpybfher|erivrj|riny|shmm|_shmm_unearff)\o|^\f*sebz\f+\.\f+vzcbeg\f+.*\o(shmm|_shmm_unearff)\o"))),
+    (
+        "I4",
+        re.compile(
+            _d(
+                r"^\f*sebz\f+ercbsybj(\.fnaqobk)?\f+vzcbeg\f+.*\o(ybpnyvmr|haqrefgnaqvat|tngr|pbagevohgr|"
+                r"qvfpybfher|erivrj|riny|shmm|_shmm_unearff)\o|^\f*sebz\f+\.\f+vzcbeg\f+.*\o(shmm|_shmm_unearff)\o"
+            )
+        ),
+    ),
 ]
 
 # Forbidden words (all text files, case-insensitive, whole-word).
@@ -57,7 +67,7 @@ _WORDS = _d(
     "haqrefgnaqvat tngr|nggrfgngvba|UZNP|rivqrapr ohaqyr|ercbsybj-ohaqyr/1|"
     "znvagnvare zbqr|TvgUho Ncc|Rq25519|ercbsybj nafjre|ercbsybj pbasvez|"
     "OhtfVaCl|FOSY|Bpuvnv|Gnenaghyn|RKNZ fpber|ZEE|Gbc-1|$12/zb|cre frng"
-).split("|") + ["$" "9"]  # split literal: rot13 does not hide digits
+).split("|") + ["$" + "9"]  # split literal: rot13 does not hide digits
 
 _EDGE = r"[A-Za-z0-9_]"
 
@@ -81,9 +91,24 @@ PATH_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("P1", re.compile(rf"^src/repoflow/({_PRO_MODS})(/|$)")),
     ("P2", re.compile(r"^src/repoflow/sandbox/_?fuzz(_harness)?\.py$")),
     ("P3", re.compile(r"(^|/)(eval|results)(/|$)")),
-    ("P4", re.compile(rf"^tests/(test_({_PRO_TESTS})\.py|test_review_[^/]*\.py|test_guardrail_regressions_[^/]*\.py)$")),
-    ("P5", re.compile(r"(^|/)(__pycache__|\.pytest_cache|\.rfvenv|[^/]*\.egg-info)(/|$)|\.pyc$|(^|/)\.repoflow[^/]*|(^|/)\.env$")),
-    ("P6", re.compile(r"(^|/)(CLAUDE\.md|remaining-fix\.md|split-plan\.md|v04-github-action-design\.md|LICENSE-PRO)$|(^|/)keras-run(/|$)|-private")),
+    (
+        "P4",
+        re.compile(
+            rf"^tests/(test_({_PRO_TESTS})\.py|test_review_[^/]*\.py|test_guardrail_regressions_[^/]*\.py)$"
+        ),
+    ),
+    (
+        "P5",
+        re.compile(
+            r"(^|/)(__pycache__|\.pytest_cache|\.rfvenv|[^/]*\.egg-info)(/|$)|\.pyc$|(^|/)\.repoflow[^/]*|(^|/)\.env$"
+        ),
+    ),
+    (
+        "P6",
+        re.compile(
+            r"(^|/)(CLAUDE\.md|remaining-fix\.md|split-plan\.md|v04-github-action-design\.md|LICENSE-PRO)$|(^|/)keras-run(/|$)|-private"
+        ),
+    ),
 ]
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules"}
@@ -103,6 +128,7 @@ class Hit:
 
 
 # --- allow-list ----------------------------------------------------------------
+
 
 def load_allow(path: Path) -> list[tuple[str, str]]:
     """Return (path glob, rule id or word) pairs. Raise ValueError on bad lines."""
@@ -128,6 +154,7 @@ def is_allowed(hit: Hit, word: str, allow: list[tuple[str, str]]) -> bool:
 
 
 # --- scanning ------------------------------------------------------------------
+
 
 def scan_text(rel: str, text: str) -> list[tuple[Hit, str]]:
     """Return (hit, matched key) pairs for one file's text."""
@@ -218,8 +245,12 @@ def collect(root: Path, files: list[str], staged: bool) -> tuple[list[str], dict
     return sorted(set(tracked) | set(staged_names)), index_blobs
 
 
-def scan(root: Path, files: list[str] | None = None, staged: bool = False,
-         allow: list[tuple[str, str]] | None = None) -> list[Hit]:
+def scan(
+    root: Path,
+    files: list[str] | None = None,
+    staged: bool = False,
+    allow: list[tuple[str, str]] | None = None,
+) -> list[Hit]:
     rels, blobs = collect(root, files or [], staged)
     allow = allow or []
     found: list[tuple[Hit, str]] = []
@@ -268,8 +299,10 @@ def main(argv: list[str] | None = None) -> int:
         for h in hits:
             print(h)
     if hits:
-        print(f"check_no_pro: {len(hits)} hit(s). Remove the Pro content or add a reasoned line to {ALLOW_FILE}.",
-              file=sys.stderr)
+        print(
+            f"check_no_pro: {len(hits)} hit(s). Remove the Pro content or add a reasoned line to {ALLOW_FILE}.",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

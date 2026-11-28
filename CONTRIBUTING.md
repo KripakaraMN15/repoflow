@@ -3,16 +3,23 @@
 Thanks for helping. RepoFlow Lite is a small project, so every good PR matters.
 This guide is short on purpose. If something is unclear, ask in [Discussions](https://github.com/LolPanda2004/repoflow/discussions).
 
-**Quick links:** [Dev setup](#dev-setup) · [Tests](#running-tests) · [Code style](#code-style) · [PR process](#branches-commits-and-pull-requests) · [Adding a tool](#adding-a-new-tool-or-module) · [AI policy](#ai-assisted-contributions)
+**Quick links:** [Rules](#the-rules-short-version) · [Dev setup](#dev-setup) · [Tests](#running-tests) · [Code style](#code-style) · [PR process](#branches-commits-and-pull-requests) · [Adding a tool](#adding-a-new-tool-or-module) · [AI policy](#ai-assisted-contributions)
 
 ---
 
-## Before you start
+## The rules (short version)
 
-- Look for an existing issue. If there isn't one, open one for anything bigger than a small fix.
-- Comment on the issue to say you're working on it, so work isn't duplicated.
-- Security problems: **don't** open a public issue. See [SECURITY.md](SECURITY.md).
-- Be kind. We follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+1. **Claim the issue first.** Comment on the issue and wait until a maintainer assigns it to you. First-time contributors work on **one issue at a time**.
+2. **Big change? Ask first.** Open an issue or a [Discussion](https://github.com/LolPanda2004/repoflow/discussions) before new features, new modules, or large refactors. PRs for big changes nobody agreed on may be closed.
+3. **One change per PR.** Small and focused. Don't mix a fix, a refactor and formatting in one PR.
+4. **Tests are required.** A bug fix starts with a test that fails before the fix and passes after. New behavior needs new tests.
+5. **Docs and changelog.** If users will notice the change, update the docs (README, docstrings) and add a line to [`CHANGELOG.md`](CHANGELOG.md) under "Unreleased".
+6. **Conventional Commit PR titles:** `fix:`, `feat:`, `docs:`, `test:`, `refactor:`, `chore:` (also `ci:`, `build:`, `perf:`, `revert:`). Example: `fix: handle an empty CONTRIBUTING file`. CI checks this.
+7. **Green CI, checked locally.** Run `python -m pytest -q` and `pre-commit run --all-files` before you push. CI must pass before review.
+8. **Disclose AI use.** Fill in the "AI use" section of the PR template. You must understand and test every line. Low-effort AI PRs are closed. See [AI-assisted contributions](#ai-assisted-contributions).
+9. **Stay in touch.** A PR with no reply to review comments for **30 days** may be closed. You can reopen it when you're back.
+10. **Be respectful in reviews.** Reviewers are volunteers. Don't ping repeatedly; one gentle reminder after a week is fine. We follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+11. **Security issues go private.** Report them through [GitHub Security Advisories](https://github.com/LolPanda2004/repoflow/security/advisories/new), never in a public issue or PR. See [SECURITY.md](SECURITY.md).
 
 ## Dev setup
 
@@ -27,7 +34,7 @@ pip install -e ".[dev]"
 ```
 
 The project uses a **src layout**: the package lives in `src/repoflow/`, tests in `tests/`.
-The only extra is `dev` (it adds `pytest`). The build backend is `hatchling`.
+The only extra is `dev` (it adds `pytest` and `ruff`). The build backend is `hatchling`.
 
 Check that the server imports:
 
@@ -58,21 +65,24 @@ Every bug fix needs a test that fails before the fix and passes after.
 
 ## Code style
 
-There is no linter or formatter in CI yet.
+We use [ruff](https://docs.astral.sh/ruff/) for linting and formatting. The settings are in `pyproject.toml` (line length 110). CI fails if ruff finds a problem.
 
-<!-- TODO(maintainers): decide on ruff (lint + format), then update this section. -->
+```bash
+ruff check .            # lint
+ruff check --fix .      # lint and fix what it can
+ruff format .           # format
+```
 
-A content check runs as a pre-commit / pre-push hook (`.pre-commit-config.yaml`):
+The pre-commit hooks (`.pre-commit-config.yaml`) run ruff and a content check for you:
 
-1. Install it once: `pip install pre-commit && pre-commit install -t pre-commit -t pre-push`.
-2. Run it by hand: `python scripts/check_no_pro.py` (exit 0 = clean). Real exceptions go in `scripts/leak_allow.txt` with a reason.
-3. Without pre-commit: put `#!/bin/sh` and `exec python scripts/check_no_pro.py --staged` in `.git/hooks/pre-commit`.
+1. Install them once: `pip install pre-commit && pre-commit install -t pre-commit -t pre-push`.
+2. Run them on everything: `pre-commit run --all-files`.
+3. Run the content check by hand: `python scripts/check_no_pro.py` (exit 0 = clean). Real exceptions go in `scripts/leak_allow.txt` with a reason.
 
-Until then, match the code around you:
+Beyond what ruff checks, match the code around you:
 
 - `from __future__ import annotations` at the top of each module.
 - Type hints on public functions.
-- Keep lines readable (the code base stays around 110 characters).
 - Small functions, plain names, no clever tricks.
 - A tool's **docstring is its description** for the AI client. Write it for a reader who has never seen the code: what it does, what it returns, when to call it.
 - Never print to stdout in server code. stdout is the MCP channel. Use `logging` (it goes to stderr).
@@ -81,24 +91,23 @@ Until then, match the code around you:
 
 ## Branches, commits, and pull requests
 
-1. Fork the repo and branch from `main`: `fix/short-name`, `feat/short-name`, or `docs/short-name`.
-2. Keep each PR to **one** change. Small PRs get reviewed faster.
-3. Write clear commit messages: a short summary line (under ~72 chars), then a blank line and the "why" if needed.
-4. Run the tests locally. CI must be green before review.
-5. Open the PR and fill in the template: what changed, why, how you tested it, and AI use (see below).
-6. Link the issue (`Fixes #123`).
-7. Expect review comments. Push follow-up commits; we squash on merge.
+1. Get assigned to the issue first (see [the rules](#the-rules-short-version)).
+2. Fork the repo and branch from `main`: `fix/short-name`, `feat/short-name`, or `docs/short-name`.
+3. Keep each PR to **one** change. Small PRs get reviewed faster.
+4. Write clear commit messages: a short summary line (under ~72 chars), then a blank line and the "why" if needed.
+5. Run `python -m pytest -q` and `pre-commit run --all-files` locally. CI must be green before review.
+6. Give the PR a Conventional Commit title (`fix: ...`, `feat: ...`). We squash on merge, so the title becomes the commit message.
+7. Fill in the whole template: what changed, why, how you tested it, and AI use. The `pr-checks` job fails if the title, "What does this PR do?" or "AI use" is missing.
+8. Link the issue (`Fixes #123`).
+9. Expect review comments. Push follow-up commits and reply to each comment.
+
+CI runs these checks on every PR: `lint` (ruff), `leak-scan`, `tests` (Python 3.11, 3.12, 3.13 on Ubuntu), `pr-checks`, and CodeQL. A maintainer approves CI runs for first-time contributors.
 
 Changes to tool names, tool arguments, or output shape break users' prompts. Call them out in the PR.
 
-### DCO / CLA
+### License of contributions
 
-<!-- TODO(maintainers): decide before the first external PR.
-     Option A: DCO. Contributors add `Signed-off-by` with `git commit -s`; enable a DCO check in CI.
-     Option B: no sign-off. MIT license plus the "inbound = outbound" convention.
-     Update this section and the PR template once decided. -->
-
-_Not decided yet. No sign-off is required for now._
+No DCO sign-off or CLA is needed. By opening a PR you agree that your contribution is licensed under the project's [MIT license](LICENSE) ("inbound = outbound").
 
 ## Good first issues
 
@@ -147,10 +156,10 @@ Each module in `src/repoflow/` has a `tools.py` with a `register(mcp)` function.
 
 AI tools are allowed. This project is about contributing **well** with them, so we follow the same rules RepoFlow teaches:
 
-1. **Disclose it.** In the PR description, say which tool you used and for what (for example: "Claude Code drafted the test; I wrote the fix").
+1. **Disclose it.** In the PR's "AI use" section, say which tool you used and for what (for example: "Claude Code drafted the test; I wrote the fix"). CI checks that this section is filled in.
 2. **Understand every line.** You must be able to explain your change in review without asking the AI.
 3. **Test it yourself.** Run the tests locally. Don't submit code you haven't run.
-4. **No bulk or drive-by PRs.** Mass changes nobody asked for, auto-generated "fixes" with no issue, or PRs opened by an agent with no human review will be closed.
+4. **No low-effort AI PRs.** Mass changes nobody asked for, auto-generated "fixes" with no issue, unreviewed AI output, or PRs opened by an agent with no human review will be closed.
 5. **You own it.** You are responsible for the correctness and license of what you submit.
 
 PRs that skip disclosure may be closed. It's not a punishment; it keeps review time fair for everyone.
@@ -159,6 +168,6 @@ PRs that skip disclosure may be closed. It's not a punishment; it keeps review t
 
 - Usage questions and ideas: [Discussions](https://github.com/LolPanda2004/repoflow/discussions)
 - Bugs: [open an issue](https://github.com/LolPanda2004/repoflow/issues/new/choose)
-- Security: [SECURITY.md](SECURITY.md)
+- Security: report privately through [GitHub Security Advisories](https://github.com/LolPanda2004/repoflow/security/advisories/new) (see [SECURITY.md](SECURITY.md))
 
 Thanks for contributing.

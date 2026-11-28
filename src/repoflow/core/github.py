@@ -1,4 +1,5 @@
 """GitHub auth + HTTP client. Token is optional for reads, required for writes."""
+
 from __future__ import annotations
 
 import base64
@@ -43,8 +44,11 @@ def require_token() -> str:
 
 
 def client() -> httpx.Client:
-    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-               "User-Agent": "repoflow-mcp"}
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "repoflow-mcp",
+    }
     t = token()
     if t:
         headers["Authorization"] = f"Bearer {t}"

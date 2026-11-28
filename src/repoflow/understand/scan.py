@@ -1,4 +1,5 @@
 """Static facts about a repo: languages, packages, entry points, test setup, README."""
+
 from __future__ import annotations
 
 import ast
@@ -13,11 +14,29 @@ from repoflow.core.workspace import rel as _resolved_rel
 from .walk import count_lines, is_test_path
 
 LANGUAGES = {
-    ".py": "Python", ".pyi": "Python", ".pyx": "Cython", ".pxd": "Cython",
-    ".c": "C", ".h": "C", ".cpp": "C++", ".cc": "C++", ".hpp": "C++", ".rs": "Rust",
-    ".js": "JavaScript", ".ts": "TypeScript", ".md": "Markdown", ".rst": "reStructuredText",
-    ".toml": "TOML", ".cfg": "INI", ".ini": "INI", ".yml": "YAML", ".yaml": "YAML",
-    ".json": "JSON", ".sh": "Shell", ".html": "HTML", ".css": "CSS",
+    ".py": "Python",
+    ".pyi": "Python",
+    ".pyx": "Cython",
+    ".pxd": "Cython",
+    ".c": "C",
+    ".h": "C",
+    ".cpp": "C++",
+    ".cc": "C++",
+    ".hpp": "C++",
+    ".rs": "Rust",
+    ".js": "JavaScript",
+    ".ts": "TypeScript",
+    ".md": "Markdown",
+    ".rst": "reStructuredText",
+    ".toml": "TOML",
+    ".cfg": "INI",
+    ".ini": "INI",
+    ".yml": "YAML",
+    ".yaml": "YAML",
+    ".json": "JSON",
+    ".sh": "Shell",
+    ".html": "HTML",
+    ".css": "CSS",
 }
 _NATIVE = {"C", "C++", "Cython", "Rust"}
 _ENTRY_RE = re.compile(r"^\s*[\w.-]+\s*=\s*[\w.]+(:[\w.]+)?\s*$")
@@ -90,7 +109,8 @@ def _setup_py_entries(root: Path) -> list[str]:
     except (SyntaxError, ValueError):
         return []
     return [
-        n.value.strip() for n in ast.walk(tree)
+        n.value.strip()
+        for n in ast.walk(tree)
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and _ENTRY_RE.match(n.value)
     ]
 
@@ -124,8 +144,15 @@ def _mentions_pytest(root: Path, pyproject: dict) -> bool:
         return True
     if _load_ini(root / "tox.ini").has_section("pytest"):
         return True
-    for name in ("pyproject.toml", "requirements-dev.txt", "requirements-test.txt",
-                 "test-requirements.txt", "dev-requirements.txt", "setup.py", "setup.cfg"):
+    for name in (
+        "pyproject.toml",
+        "requirements-dev.txt",
+        "requirements-test.txt",
+        "test-requirements.txt",
+        "dev-requirements.txt",
+        "setup.py",
+        "setup.cfg",
+    ):
         p = root / name
         if p.exists() and "pytest" in p.read_text(encoding="utf-8", errors="replace"):
             return True
@@ -142,8 +169,9 @@ def _uses_unittest(test_files: list[Path]) -> bool:
 
 def detect_tests(files: list[Path], root: Path, pyproject: dict) -> tuple[str | None, str | None, list[str]]:
     """Return (framework, suggested command, notes)."""
-    test_files = [f for f in files if f.suffix == ".py" and is_test_path(rel(f, root))
-                  and f.name != "conftest.py"]
+    test_files = [
+        f for f in files if f.suffix == ".py" and is_test_path(rel(f, root)) and f.name != "conftest.py"
+    ]
     notes: list[str] = []
     if (root / "tox.ini").exists():
         notes.append("tox.ini present: CI likely runs `tox`; RepoFlow runs the test command directly.")
@@ -157,7 +185,11 @@ def detect_tests(files: list[Path], root: Path, pyproject: dict) -> tuple[str | 
     if _uses_unittest(test_files):
         start = "tests" if (root / "tests").is_dir() else "."
         return "unittest", f"python -m unittest discover -s {start}", notes
-    return "pytest", "python -m pytest -q", notes + ["Test framework unclear; pytest also runs plain test functions."]
+    return (
+        "pytest",
+        "python -m pytest -q",
+        notes + ["Test framework unclear; pytest also runs plain test functions."],
+    )
 
 
 def readme_excerpt(root: Path) -> str:

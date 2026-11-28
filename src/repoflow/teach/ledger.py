@@ -1,13 +1,21 @@
 """Evidence-ledger operations behind the teach tools: validate, stamp, store, render."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import get_args
 
 from repoflow.core.config import workspace_dir
 from repoflow.core.models import (
-    Confidence, Evidence, Finding, FindingSource, FindingStatus, FixOption, Location, Severity,
+    Confidence,
+    Evidence,
+    Finding,
+    FindingSource,
+    FindingStatus,
+    FixOption,
+    Location,
+    Severity,
 )
 from repoflow.core.proc import trim
 from repoflow.core.store import FindingStore
@@ -20,7 +28,7 @@ UPDATABLE_TEXT = ("title", "what", "why", "repro", "lesson", "introduced_in", "i
 
 
 def now_utc() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 def _check_choice(name: str, value: str, literal: object) -> None:
@@ -57,8 +65,12 @@ def _evidence(root: Path, command: str, output: str, test_id: str | None, exit_c
     if not command.strip():
         raise RepoFlowError("evidence_command is empty. Pass the exact command that reproduces the bug.")
     return Evidence(
-        commit=head_commit(root), command=command.strip(), exit_code=exit_code,
-        output_excerpt=trim(output, EVIDENCE_OUTPUT_LIMIT), test_id=test_id, captured_at=now_utc(),
+        commit=head_commit(root),
+        command=command.strip(),
+        exit_code=exit_code,
+        output_excerpt=trim(output, EVIDENCE_OUTPUT_LIMIT),
+        test_id=test_id,
+        captured_at=now_utc(),
     )
 
 
@@ -86,10 +98,24 @@ def _check_confidence(f: Finding) -> None:
         raise RepoFlowError(f"status '{f.status}' needs evidence. Add evidence_command first.")
 
 
-def record(repo: str, title: str, source: str, file: str | None, line: int | None, function: str | None,
-           what: str, why: str, repro: str, severity: str, confidence: str, evidence_command: str | None,
-           evidence_output: str, test_id: str | None, introduced_in: str | None,
-           evidence_exit_code: int | None) -> Finding:
+def record(
+    repo: str,
+    title: str,
+    source: str,
+    file: str | None,
+    line: int | None,
+    function: str | None,
+    what: str,
+    why: str,
+    repro: str,
+    severity: str,
+    confidence: str,
+    evidence_command: str | None,
+    evidence_output: str,
+    test_id: str | None,
+    introduced_in: str | None,
+    evidence_exit_code: int | None,
+) -> Finding:
     if not title.strip():
         raise RepoFlowError("title is empty. Give a one-line summary of the bug.")
     _check_choice("source", source, FindingSource)
@@ -97,19 +123,36 @@ def record(repo: str, title: str, source: str, file: str | None, line: int | Non
     _check_choice("confidence", confidence, Confidence)
     root = ensure_cloned(repo)
     finding = Finding(
-        id="", repo="", title=title.strip(), source=source, severity=severity,  # type: ignore[arg-type]
-        confidence=confidence, location=_location(root, file, line, function),  # type: ignore[arg-type]
-        introduced_in=introduced_in, what=what, why=why, repro=repro or (evidence_command or ""),
+        id="",
+        repo="",
+        title=title.strip(),
+        source=source,
+        severity=severity,  # type: ignore[arg-type]
+        confidence=confidence,
+        location=_location(root, file, line, function),  # type: ignore[arg-type]
+        introduced_in=introduced_in,
+        what=what,
+        why=why,
+        repro=repro or (evidence_command or ""),
     )
     if evidence_command is not None:
-        finding.evidence.append(_evidence(root, evidence_command, evidence_output, test_id, evidence_exit_code))
+        finding.evidence.append(
+            _evidence(root, evidence_command, evidence_output, test_id, evidence_exit_code)
+        )
     _check_confidence(finding)
     return FindingStore(repo).add(finding)
 
 
-def update(repo: str, finding_id: str, changes: dict, fix_options: list[dict] | None,
-           evidence_command: str | None, evidence_output: str, test_id: str | None,
-           evidence_exit_code: int | None) -> Finding:
+def update(
+    repo: str,
+    finding_id: str,
+    changes: dict,
+    fix_options: list[dict] | None,
+    evidence_command: str | None,
+    evidence_output: str,
+    test_id: str | None,
+    evidence_exit_code: int | None,
+) -> Finding:
     store = FindingStore(repo)
     f = store.get(finding_id)
     root = ensure_cloned(repo)
@@ -123,7 +166,8 @@ def update(repo: str, finding_id: str, changes: dict, fix_options: list[dict] | 
     if changes.get("file") is not None or changes.get("line") is not None:
         old = f.location
         f.location = _location(
-            root, changes.get("file") or (old.file if old else None),
+            root,
+            changes.get("file") or (old.file if old else None),
             changes.get("line") or (old.line if old else None),
             changes.get("function") or (old.function if old else None),
         )
@@ -139,10 +183,15 @@ def update(repo: str, finding_id: str, changes: dict, fix_options: list[dict] | 
 
 def compact(f: Finding) -> dict:
     return {
-        "id": f.id, "title": f.title, "severity": f.severity, "confidence": f.confidence,
-        "status": f.status, "source": f.source,
+        "id": f.id,
+        "title": f.title,
+        "severity": f.severity,
+        "confidence": f.confidence,
+        "status": f.status,
+        "source": f.source,
         "location": f"{f.location.file}:{f.location.line}" if f.location else None,
-        "evidence_count": len(f.evidence), "needs_teaching": cards.missing_teaching_fields(f),
+        "evidence_count": len(f.evidence),
+        "needs_teaching": cards.missing_teaching_fields(f),
     }
 
 

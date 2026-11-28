@@ -6,6 +6,7 @@ import pytest
 from repoflow.core.workspace import RepoFlowError
 from repoflow.sandbox import docker, tools
 
+
 @pytest.fixture
 def local_env(tmp_path, monkeypatch):
     monkeypatch.setenv("REPOFLOW_WORKSPACE", str(tmp_path))
@@ -14,17 +15,30 @@ def local_env(tmp_path, monkeypatch):
 
 def test_build_docker_cmd_isolated_by_default():
     root = Path("/work/demo/proj")
-    cmd = docker.build_docker_cmd(["python", "-m", "pytest", f"{root}/tests/x.py"], root,
-                                  "python:3.12-slim", user="1000:1000", name="rf-1")
+    cmd = docker.build_docker_cmd(
+        ["python", "-m", "pytest", f"{root}/tests/x.py"],
+        root,
+        "python:3.12-slim",
+        user="1000:1000",
+        name="rf-1",
+    )
     assert cmd[:3] == ["docker", "run", "--rm"]
     assert f"type=bind,source={root},target=/repo" in cmd
     assert cmd[cmd.index("--network") + 1] == "none"
-    for flag, value in [("--memory", "2g"), ("--memory-swap", "2g"), ("--cpus", "2"), ("--pids-limit", "512"),
-                        ("--security-opt", "no-new-privileges"), ("--cap-drop", "ALL"),
-                        ("--user", "1000:1000"), ("--name", "rf-1"), ("-w", "/repo")]:
+    for flag, value in [
+        ("--memory", "2g"),
+        ("--memory-swap", "2g"),
+        ("--cpus", "2"),
+        ("--pids-limit", "512"),
+        ("--security-opt", "no-new-privileges"),
+        ("--cap-drop", "ALL"),
+        ("--user", "1000:1000"),
+        ("--name", "rf-1"),
+        ("-w", "/repo"),
+    ]:
         assert cmd[cmd.index(flag) + 1] == value
     image_at = cmd.index("python:3.12-slim")
-    assert cmd[image_at + 1:] == ["python", "-m", "pytest", "/repo/tests/x.py"]
+    assert cmd[image_at + 1 :] == ["python", "-m", "pytest", "/repo/tests/x.py"]
 
 
 def test_build_docker_cmd_mounts_git_dir_readonly(tmp_path):

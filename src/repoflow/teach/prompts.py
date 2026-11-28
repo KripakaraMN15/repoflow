@@ -1,4 +1,5 @@
 """Workflow prompt texts. Plain functions so they can be tested without a server."""
+
 from __future__ import annotations
 
 

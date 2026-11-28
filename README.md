@@ -134,6 +134,7 @@ repoflow guards remove             # takes them out again
 pip install -e ".[dev]"
 python -m pytest -q          # full suite; some tests need Docker running
 python -m pytest -q tests/test_policy.py   # run one file
+ruff check . && ruff format .            # lint and format
 ```
 
 Import check:

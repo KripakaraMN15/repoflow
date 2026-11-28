@@ -1,4 +1,5 @@
 """MCP tools for Layer 1: understand the repo before hunting bugs."""
+
 from __future__ import annotations
 
 import json
@@ -82,4 +83,6 @@ def register(mcp) -> None:
     mcp.tool(annotations=ToolAnnotations(title="Analyze repo", **_READ_ONLY))(analyze_repo)
     mcp.tool(annotations=ToolAnnotations(title="Find hotspots", **_READ_ONLY))(find_hotspots)
     mcp.tool(annotations=ToolAnnotations(title="Get architecture", **_READ_ONLY))(get_architecture)
-    mcp.resource("repo://{owner}/{name}/map", name="repo_map", mime_type="application/json")(repo_map_resource)
+    mcp.resource("repo://{owner}/{name}/map", name="repo_map", mime_type="application/json")(
+        repo_map_resource
+    )

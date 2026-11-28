@@ -13,6 +13,7 @@ If docker is requested but unavailable, raise RepoFlowError - never silently fal
 In docker mode the repo is bind-mounted at /repo; host paths under repo_root inside `cmd`
 are rewritten to /repo paths. Paths outside the repo are NOT visible in the container.
 """
+
 from __future__ import annotations
 
 import functools
@@ -29,12 +30,15 @@ from repoflow.core.workspace import RepoFlowError
 ENV_DIR = ".rfvenv"
 CONTAINER_ROOT = "/repo"
 DEFAULT_IMAGE = "python:3.12-slim"
-DOCKER_UNAVAILABLE = ("Docker is not running. Start Docker Desktop, or set REPOFLOW_SANDBOX=local "
-                      "to run repo code on your machine (not isolated).")
+DOCKER_UNAVAILABLE = (
+    "Docker is not running. Start Docker Desktop, or set REPOFLOW_SANDBOX=local "
+    "to run repo code on your machine (not isolated)."
+)
 # Local mode is NOT isolated: repo code runs as you. Do not even tell it where RepoFlow's private
 # state (signing key, pending answers) lives. This is a speed bump, not a boundary.
 LOCAL_UNSET_ENV = (*SECRET_ENV, "REPOFLOW_HOME", "REPOFLOW_WORKSPACE")
 _OFF = "Running repo code is disabled (REPOFLOW_SANDBOX=off). Set REPOFLOW_SANDBOX=docker or local."
+
 
 def _mode_error(mode: str) -> str:
     if mode == "off":
@@ -98,7 +102,8 @@ def check_env_flavor(repo_root: Path) -> None:
     if found and found != _expected_flavor():
         raise RepoFlowError(
             f"{repo_root / ENV_DIR} is a {found} venv but REPOFLOW_SANDBOX={sandbox_mode()} needs a "
-            f"{_expected_flavor()} one. Delete the {ENV_DIR} folder and re-run setup_environment.")
+            f"{_expected_flavor()} one. Delete the {ENV_DIR} folder and re-run setup_environment."
+        )
 
 
 def env_ready(repo_root: Path) -> bool:
@@ -112,29 +117,56 @@ def _to_container_arg(arg: str, root: str) -> str:
     idx = arg.find(root)
     if idx < 0:
         return arg
-    rest = arg[idx + len(root):].replace("\\", "/")
+    rest = arg[idx + len(root) :].replace("\\", "/")
     return arg[:idx] + CONTAINER_ROOT + rest
 
 
-def build_docker_cmd(cmd: list[str], repo_root: Path, image: str, network: bool = False,
-                     user: str | None = None, name: str | None = None) -> list[str]:
+def build_docker_cmd(
+    cmd: list[str],
+    repo_root: Path,
+    image: str,
+    network: bool = False,
+    user: str | None = None,
+    name: str | None = None,
+) -> list[str]:
     """Pure: the `docker run` argv that executes `cmd` in an isolated, resource-limited container."""
     root = str(repo_root)
     argv = [
-        "docker", "run", "--rm", "-i",
-        "--mount", f"type=bind,source={root},target={CONTAINER_ROOT}",
+        "docker",
+        "run",
+        "--rm",
+        "-i",
+        "--mount",
+        f"type=bind,source={root},target={CONTAINER_ROOT}",
     ]
     if (repo_root / ".git").is_dir():
         # Read-only: repo code must not plant hooks / config (e.g. core.fsmonitor) that host git would run.
         argv += ["--mount", f"type=bind,source={repo_root / '.git'},target={CONTAINER_ROOT}/.git,readonly"]
     argv += [
-        "-w", CONTAINER_ROOT,
-        "--network", "bridge" if network else "none",
-        "--memory", "2g", "--memory-swap", "2g",  # swap == memory: no swap, else RAM limit is doubled
-        "--cpus", "2", "--pids-limit", "512",
-        "--security-opt", "no-new-privileges", "--cap-drop", "ALL",
-        "--tmpfs", "/tmp:rw,exec,size=1g",
-        "-e", "HOME=/tmp", "-e", "PIP_DISABLE_PIP_VERSION_CHECK=1", "-e", "PYTHONDONTWRITEBYTECODE=1",
+        "-w",
+        CONTAINER_ROOT,
+        "--network",
+        "bridge" if network else "none",
+        "--memory",
+        "2g",
+        "--memory-swap",
+        "2g",  # swap == memory: no swap, else RAM limit is doubled
+        "--cpus",
+        "2",
+        "--pids-limit",
+        "512",
+        "--security-opt",
+        "no-new-privileges",
+        "--cap-drop",
+        "ALL",
+        "--tmpfs",
+        "/tmp:rw,exec,size=1g",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "PIP_DISABLE_PIP_VERSION_CHECK=1",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
     ]
     if user:
         argv += ["--user", user]
@@ -155,8 +187,9 @@ def _run_docker(cmd: list[str], repo_root: Path, timeout_s: int | None, network:
     return r
 
 
-def run_sandboxed(cmd: list[str], repo_root: Path, timeout_s: int | None = None,
-                  network: bool = False) -> ProcResult:
+def run_sandboxed(
+    cmd: list[str], repo_root: Path, timeout_s: int | None = None, network: bool = False
+) -> ProcResult:
     mode = sandbox_mode()
     if mode == "local":
         return run(cmd, cwd=repo_root, timeout_s=timeout_s, unset_env=LOCAL_UNSET_ENV)
@@ -165,8 +198,7 @@ def run_sandboxed(cmd: list[str], repo_root: Path, timeout_s: int | None = None,
     raise RepoFlowError(_mode_error(mode))
 
 
-def _install(py: str, runner: Runner, extras: tuple[str, ...],
-             extra_packages: tuple[str, ...]) -> ProcResult:
+def _install(py: str, runner: Runner, extras: tuple[str, ...], extra_packages: tuple[str, ...]) -> ProcResult:
     target = "." + (f"[{','.join(extras)}]" if extras else "")
     r = runner([py, "-m", "pip", "install", "-q", "-e", target], 1800)
     if not r.ok and extras:  # extras may not exist; retry plain
@@ -184,24 +216,28 @@ def _ensure_local(repo_root: Path, extras: tuple[str, ...], extra_packages: tupl
 
     def runner(cmd: list[str], t: int) -> ProcResult:
         return run(cmd, cwd=repo_root, timeout_s=t, unset_env=LOCAL_UNSET_ENV)
+
     return _install(_local_python(repo_root), runner, extras, extra_packages)
 
 
 def _ensure_docker(repo_root: Path, extras: tuple[str, ...], extra_packages: tuple[str, ...]) -> ProcResult:
     if not env_ready(repo_root):
         # --copies: symlinks are unreliable on Windows/macOS bind mounts
-        r = _run_docker(["python", "-m", "venv", "--copies", f"{CONTAINER_ROOT}/{ENV_DIR}"],
-                        repo_root, 300, network=False)
+        r = _run_docker(
+            ["python", "-m", "venv", "--copies", f"{CONTAINER_ROOT}/{ENV_DIR}"], repo_root, 300, network=False
+        )
         if not r.ok:
             return r
 
     def runner(cmd: list[str], t: int) -> ProcResult:
         return _run_docker(cmd, repo_root, t, network=True)
+
     return _install(python_exe(repo_root), runner, extras, extra_packages)
 
 
-def ensure_env(repo_root: Path, extras: tuple[str, ...] = ("test",),
-               extra_packages: tuple[str, ...] = ()) -> ProcResult:
+def ensure_env(
+    repo_root: Path, extras: tuple[str, ...] = ("test",), extra_packages: tuple[str, ...] = ()
+) -> ProcResult:
     mode = sandbox_mode()
     if mode not in ("local", "docker"):
         raise RepoFlowError(_mode_error(mode))

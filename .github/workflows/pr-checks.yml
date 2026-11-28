@@ -1,0 +1,80 @@
+name: PR checks
+
+# Checks the PR title and description. It only reads the event payload:
+# no checkout, no comments, read-only token. A failed check tells the author what to fix.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-checks:
+    name: pr-checks (title, description, AI use)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check PR title and description
+        # Title and body are read from the event file, never pasted into the script.
+        shell: python
+        run: |
+          import json, os, re, sys
+
+          pr = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))["pull_request"]
+          title = pr.get("title") or ""
+          body = pr.get("body") or ""
+          author = (pr.get("user") or {}).get("login", "")
+          errors = []
+
+          # 1. Conventional Commit title, for example "fix: handle empty config" or "feat(teach)!: ...".
+          types = "fix|feat|docs|test|refactor|chore|ci|build|perf|revert"
+          if not re.match(rf"^({types})(\([a-z0-9._/-]+\))?!?: \S.*", title):
+              errors.append(
+                  f"Title {title!r} is not a Conventional Commit title. "
+                  "Use '<type>: <summary>' where type is one of: " + ", ".join(types.split("|"))
+              )
+
+          # Bots (Dependabot) don't fill in the template; only the title rule applies to them.
+          if not author.endswith("[bot]"):
+              text = re.sub(r"<!--.*?-->", "", body, flags=re.S)  # drop template hints
+
+              # 2. Description is not empty: the "What does this PR do?" section has real text.
+              def section(name):
+                  m = re.search(rf"^##\s*{name}\s*$(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S | re.I)
+                  return m.group(1) if m else ""
+
+              what = section(r"What does this PR do\?")
+              what_words = re.sub(r"Fixes\s*#\s*$", "", what.strip(), flags=re.M | re.I).strip()
+              if not text.strip():
+                  errors.append("The PR description is empty. Fill in the PR template.")
+              elif not what_words:
+                  errors.append("Fill in 'What does this PR do?' with one or two sentences.")
+
+              # 3. AI use section is filled in.
+              ai = section("AI use")
+              ticked = lambda label: re.search(rf"^\s*-\s*\[[xX]\]\s*{label}", ai, flags=re.M) is not None
+              no_ai = ticked(r"I did \*\*not\*\* use AI tools")
+              used_ai = ticked(r"I \*\*used\*\* AI tools")
+              if not ai.strip():
+                  errors.append("The '## AI use' section is missing. Keep it from the PR template.")
+              else:
+                  if no_ai == used_ai:
+                      errors.append("AI use: tick exactly one box: 'did not use' or 'used' AI tools.")
+                  if used_ai:
+                      m = re.search(r"^\s*AI tools and what they did:(.*)$", ai, flags=re.M | re.I)
+                      if not m or not m.group(1).strip():
+                          errors.append("AI use: after 'AI tools and what they did:' say which tools and what they did.")
+                  if not ticked(r"I read, understand and can explain every line"):
+                      errors.append("AI use: tick 'I read, understand and can explain every line ...'.")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}")
+              print("\nSee CONTRIBUTING.md and .github/PULL_REQUEST_TEMPLATE.md. Edit the PR to re-run this check.")
+              sys.exit(1)
+          print("PR title and description look good.")

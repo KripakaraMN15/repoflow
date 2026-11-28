@@ -1,4 +1,5 @@
 """Pure rendering of teaching cards and audit reports. No I/O: callers pass in the code text."""
+
 from __future__ import annotations
 
 from typing import Literal
@@ -49,7 +50,7 @@ def _where(f: Finding) -> str:
 
 def _fix_options(f: Finding) -> str:
     out = []
-    for letter, opt in zip(LETTERS, f.fix_options):
+    for letter, opt in zip(LETTERS, f.fix_options, strict=False):
         mark = " (recommended)" if opt.recommended else ""
         out.append(f"**{letter}. {opt.title}**{mark}\n{opt.description}\n- Trade-off: {opt.tradeoff}")
     return "\n\n".join(out)
@@ -81,13 +82,13 @@ def _todo(f: Finding, h: str) -> str:
     hints = {
         "why": "`why`: the root cause in 2-4 plain sentences, tied to the marked line.",
         "fix_options": "`fix_options`: 2-3 options as {title, description, tradeoff, recommended}; "
-                       "mark exactly one recommended.",
+        "mark exactly one recommended.",
         "lesson": "`lesson`: the general concept a junior dev should take away (one short paragraph).",
     }
     body = "\n".join(f"- {hints[m]}" for m in missing)
     return (
         f"{h} TODO for Claude\n"
-        f"Read the code above and the evidence, then call `update_finding(repo, \"{f.id}\", ...)` with:\n"
+        f'Read the code above and the evidence, then call `update_finding(repo, "{f.id}", ...)` with:\n'
         f"{body}\nThen call `explain_finding` again to render the complete card."
     )
 
@@ -116,8 +117,13 @@ def render_card(f: Finding, code: str = "", level: Level = "junior", depth: int 
         parts.append(f"**Concepts to know:** {CONCEPTS.get(f.source, CONCEPTS['manual'])}")
     parts.append(_section("Evidence", h=h, body=_evidence(f)))
     if f.issue_url or f.pr_url:
-        parts.append(_section("Links", h=h, body="\n".join(
-            f"- {k}: {v}" for k, v in (("Issue", f.issue_url), ("PR", f.pr_url)) if v)))
+        parts.append(
+            _section(
+                "Links",
+                h=h,
+                body="\n".join(f"- {k}: {v}" for k, v in (("Issue", f.issue_url), ("PR", f.pr_url)) if v),
+            )
+        )
     todo = _todo(f, h)
     if todo:
         parts.append(todo)
@@ -136,7 +142,9 @@ def summary_table(findings: list[Finding]) -> str:
     return "\n".join(rows)
 
 
-def render_report(repo: str, commit: str, generated_at: str, findings: list[Finding], cards: list[str]) -> str:
+def render_report(
+    repo: str, commit: str, generated_at: str, findings: list[Finding], cards: list[str]
+) -> str:
     """Markdown audit report: header, counts, summary table, then every card (render cards with depth=3)."""
     counts = {s: sum(f.severity == s for f in findings) for s in SEVERITY_ORDER}
     by_sev = ", ".join(f"{k}: {v}" for k, v in counts.items() if v) or "none"

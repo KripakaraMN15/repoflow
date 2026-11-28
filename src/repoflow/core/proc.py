@@ -1,4 +1,5 @@
 """The ONE way RepoFlow runs external commands. Never use shell=True anywhere."""
+
 from __future__ import annotations
 
 import os
@@ -16,7 +17,7 @@ SECRET_ENV = ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT", "GH_ENTERPRISE_TOKEN", "
 @dataclass
 class ProcResult:
     command: list[str]
-    exit_code: int | None          # None on timeout
+    exit_code: int | None  # None on timeout
     stdout: str
     stderr: str
     duration_s: float
@@ -54,8 +55,14 @@ def run(
     start = time.monotonic()
     try:
         p = subprocess.run(
-            cmd, cwd=cwd, env=full_env, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=timeout_s or default_timeout_s(),
+            cmd,
+            cwd=cwd,
+            env=full_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s or default_timeout_s(),
         )
         return ProcResult(cmd, p.returncode, p.stdout, p.stderr, time.monotonic() - start)
     except subprocess.TimeoutExpired as e:
@@ -79,5 +86,6 @@ def run_untrusted(
     """
     from repoflow.core import hooks
     from repoflow.sandbox.docker import run_sandboxed  # late import: module owned by sandbox agent
+
     with hooks.untrusted_run():  # add-ons may check that repo code changed nothing it must not
         return run_sandboxed(cmd, Path(repo_root), timeout_s=timeout_s, network=network)

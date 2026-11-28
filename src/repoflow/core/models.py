@@ -1,4 +1,5 @@
 """Shared data shapes. Every module returns these (via .to_dict()) so tools compose."""
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
@@ -17,7 +18,7 @@ class _Dict:
 
 @dataclass
 class Location(_Dict):
-    file: str                      # path relative to repo root, forward slashes
+    file: str  # path relative to repo root, forward slashes
     line: int
     end_line: int | None = None
     function: str | None = None
@@ -26,12 +27,13 @@ class Location(_Dict):
 @dataclass
 class Evidence(_Dict):
     """Everything needed for someone else to reproduce a claim."""
-    commit: str                    # repo HEAD sha when evidence was captured
-    command: str                   # exact command that was run
+
+    commit: str  # repo HEAD sha when evidence was captured
+    command: str  # exact command that was run
     exit_code: int | None = None
-    output_excerpt: str = ""       # trimmed stdout/stderr
-    test_id: str | None = None     # e.g. tests/test_x.py::test_y
-    captured_at: str = ""          # ISO-8601 UTC
+    output_excerpt: str = ""  # trimmed stdout/stderr
+    test_id: str | None = None  # e.g. tests/test_x.py::test_y
+    captured_at: str = ""  # ISO-8601 UTC
 
 
 @dataclass
@@ -44,26 +46,26 @@ class FixOption(_Dict):
 
 @dataclass
 class Finding(_Dict):
-    id: str                        # "F-001", assigned by FindingStore
-    repo: str                      # "owner/name"
+    id: str  # "F-001", assigned by FindingStore
+    repo: str  # "owner/name"
     title: str
     source: FindingSource
     severity: Severity = "medium"
     confidence: Confidence = "medium"
     status: FindingStatus = "candidate"
     location: Location | None = None
-    introduced_in: str | None = None   # commit sha from blame/bisect
-    what: str = ""                 # symptom, plain words
-    why: str = ""                  # root cause
-    repro: str = ""                # command/test that shows it
+    introduced_in: str | None = None  # commit sha from blame/bisect
+    what: str = ""  # symptom, plain words
+    why: str = ""  # root cause
+    repro: str = ""  # command/test that shows it
     fix_options: list[FixOption] = field(default_factory=list)
-    lesson: str = ""               # the general concept a junior should learn
+    lesson: str = ""  # the general concept a junior should learn
     evidence: list[Evidence] = field(default_factory=list)
     issue_url: str | None = None
     pr_url: str | None = None
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Finding":
+    def from_dict(cls, d: dict) -> Finding:
         d = dict(d)
         if d.get("location"):
             d["location"] = Location(**d["location"])
@@ -77,7 +79,7 @@ class TestFailure(_Dict):
     test_id: str
     outcome: Literal["failed", "error"]
     message: str
-    location: Location | None = None       # deepest frame inside the repo (not tests) if known
+    location: Location | None = None  # deepest frame inside the repo (not tests) if known
     traceback_excerpt: str = ""
 
 
@@ -96,9 +98,9 @@ class TestRunResult(_Dict):
 @dataclass
 class SuspiciousLine(_Dict):
     location: Location
-    score: float                   # 0..1, higher = more suspicious
-    failed_cover: int              # failing tests executing this line
-    passed_cover: int              # passing tests executing this line
+    score: float  # 0..1, higher = more suspicious
+    failed_cover: int  # failing tests executing this line
+    passed_cover: int  # passing tests executing this line
     code: str = ""
 
 
@@ -113,8 +115,8 @@ class ModuleInfo(_Dict):
 class RepoMap(_Dict):
     repo: str
     commit: str
-    root: str                      # local absolute path
-    languages: dict[str, int]      # language -> lines
+    root: str  # local absolute path
+    languages: dict[str, int]  # language -> lines
     packages: list[str]
     entry_points: list[str]
     test_framework: str | None

@@ -1,4 +1,5 @@
 """Layer 2 "Find bugs": environment setup, tests, static analysis, flaky-test detection."""
+
 from __future__ import annotations
 
 import shlex
@@ -14,7 +15,7 @@ from repoflow.sandbox.docker import ENV_DIR, ensure_env, python_exe
 
 from . import parsers
 
-JUNIT_FILE = ".repoflow-junit.xml"     # relative to repo root, so it works on host and in Docker
+JUNIT_FILE = ".repoflow-junit.xml"  # relative to repo root, so it works on host and in Docker
 DOCKER_ROOT = "/repo"
 MAX_TEST_IDS = 10
 MAX_MESSAGE_CHARS = 500
@@ -25,6 +26,7 @@ _SKIP_DIRS = {"build", "dist", "venv", "env", "node_modules", "docs", "site-pack
 
 
 # ---------------------------------------------------------------- helpers
+
 
 def _env_ready(root: Path) -> bool:
     if sandbox_mode() == "local":
@@ -50,8 +52,20 @@ def _command_str(cmd: list[str]) -> str:
 
 
 def _pytest_cmd(py: str, targets: list[str], extra: list[str] | None = None) -> list[str]:
-    return [py, "-m", "pytest", *targets, f"--junitxml={JUNIT_FILE}", "-o", "junit_family=xunit1",
-            "-q", "--tb=short", "-p", "no:cacheprovider", *(extra or [])]
+    return [
+        py,
+        "-m",
+        "pytest",
+        *targets,
+        f"--junitxml={JUNIT_FILE}",
+        "-o",
+        "junit_family=xunit1",
+        "-q",
+        "--tb=short",
+        "-p",
+        "no:cacheprovider",
+        *(extra or []),
+    ]
 
 
 def _run_pytest(root: Path, cmd: list[str], timeout_s: int | None) -> tuple[ProcResult, str | None]:
@@ -77,27 +91,43 @@ def _is_file(root: Path):
 def _to_failure(case: parsers.JunitCase, root: Path) -> TestFailure:
     location: Location | None = parsers.bug_location(case.text, _roots(root))
     outcome = "error" if case.outcome == "error" else "failed"
-    return TestFailure(test_id=case.test_id, outcome=outcome,  # type: ignore[arg-type]
-                       message=trim(case.message, MAX_MESSAGE_CHARS), location=location,
-                       traceback_excerpt=trim(case.text.strip(), MAX_TRACEBACK_CHARS))
+    return TestFailure(
+        test_id=case.test_id,
+        outcome=outcome,  # type: ignore[arg-type]
+        message=trim(case.message, MAX_MESSAGE_CHARS),
+        location=location,
+        traceback_excerpt=trim(case.text.strip(), MAX_TRACEBACK_CHARS),
+    )
 
 
-def _build_result(root: Path, cmd: list[str], proc: ProcResult, xml: str | None,
-                  max_failures: int) -> tuple[TestRunResult, str]:
+def _build_result(
+    root: Path, cmd: list[str], proc: ProcResult, xml: str | None, max_failures: int
+) -> tuple[TestRunResult, str]:
     report = parsers.parse_junit(xml, _is_file(root)) if xml else None
     common = {"command": _command_str(cmd), "commit": head_commit(root)}
     if report is not None:
         bad = [c for c in report.cases if c.outcome in ("failed", "error")]
-        result = TestRunResult(**common, passed=report.count("passed"), failed=report.count("failed"),
-                               errors=report.count("error"), skipped=report.count("skipped"),
-                               duration_s=round(report.duration_s or proc.duration_s, 3),
-                               failures=[_to_failure(c, root) for c in bad[:max_failures]])
+        result = TestRunResult(
+            **common,
+            passed=report.count("passed"),
+            failed=report.count("failed"),
+            errors=report.count("error"),
+            skipped=report.count("skipped"),
+            duration_s=round(report.duration_s or proc.duration_s, 3),
+            failures=[_to_failure(c, root) for c in bad[:max_failures]],
+        )
         return result, "junit"
     out = parsers.parse_pytest_stdout(proc.stdout)
     c = out.counts
-    result = TestRunResult(**common, passed=c["passed"], failed=c["failed"], errors=c["errors"],
-                           skipped=c["skipped"], duration_s=round(out.duration_s or proc.duration_s, 3),
-                           failures=[_to_failure(f, root) for f in out.failures[:max_failures]])
+    result = TestRunResult(
+        **common,
+        passed=c["passed"],
+        failed=c["failed"],
+        errors=c["errors"],
+        skipped=c["skipped"],
+        duration_s=round(out.duration_s or proc.duration_s, 3),
+        failures=[_to_failure(f, root) for f in out.failures[:max_failures]],
+    )
     return result, "stdout"
 
 
@@ -107,23 +137,32 @@ def _test_next_steps(result: TestRunResult, proc: ProcResult) -> list[str]:
     if proc.exit_code == 5:
         return ["No tests were collected: check `target`, or the repo's test layout via analyze_repo."]
     if proc.exit_code in (2, 3, 4) and not result.failures:
-        return ["pytest could not run (collection/usage error): read output_excerpt; "
-                "missing deps usually mean setup_environment needs other extras."]
+        return [
+            "pytest could not run (collection/usage error): read output_excerpt; "
+            "missing deps usually mean setup_environment needs other extras."
+        ]
     if proc.exit_code not in (0, 1, 2, 3, 4, 5):
         # e.g. 137 (SIGKILL / out of memory), negative (killed by signal), None without timeout
-        crash = [f"pytest crashed or was killed (exit code {proc.exit_code}); results are incomplete. "
-                 "Read output_excerpt; exit 137 usually means out of memory: narrow `target`."]
+        crash = [
+            f"pytest crashed or was killed (exit code {proc.exit_code}); results are incomplete. "
+            "Read output_excerpt; exit 137 usually means out of memory: narrow `target`."
+        ]
         if result.failures:
-            crash.append("Failures shown are partial. Confirm them with detect_flaky_tests(repo, [test ids]).")
+            crash.append(
+                "Failures shown are partial. Confirm them with detect_flaky_tests(repo, [test ids])."
+            )
         return crash
     if result.failures:
-        return ["Confirm failures are deterministic with detect_flaky_tests(repo, [test ids]).",
-                "Then read the traceback and the code it points to, and record_finding with this "
-                "command and commit as evidence."]
+        return [
+            "Confirm failures are deterministic with detect_flaky_tests(repo, [test ids]).",
+            "Then read the traceback and the code it points to, and record_finding with this "
+            "command and commit as evidence.",
+        ]
     return ["All selected tests pass. Try run_static_analysis or detect_flaky_tests to look for bugs."]
 
 
 # ---------------------------------------------------------------- tools
+
 
 def setup_environment(repo: str, extras: str = "test") -> dict:
     """Create the repo's isolated Python environment and install the repo plus its test deps.
@@ -135,17 +174,27 @@ def setup_environment(repo: str, extras: str = "test") -> dict:
     root = ensure_cloned(repo)
     extra_tuple = tuple(e.strip() for e in extras.split(",") if e.strip())
     proc = ensure_env(root, extras=extra_tuple)
-    steps = ["Environment ready. Next: run_tests(repo)."] if proc.ok else [
-        "Install failed. Read `output` for the failing package.",
-        "Try other extras (e.g. extras='dev' or extras='') or check the repo's CONTRIBUTING docs.",
-        "Timeouts on big repos: set REPOFLOW_TIMEOUT_S higher and retry.",
-    ]
-    return {"ok": proc.ok, "exit_code": proc.exit_code, "extras": list(extra_tuple),
-            "output": proc.combined(MAX_EXCERPT_CHARS), "next_steps": steps}
+    steps = (
+        ["Environment ready. Next: run_tests(repo)."]
+        if proc.ok
+        else [
+            "Install failed. Read `output` for the failing package.",
+            "Try other extras (e.g. extras='dev' or extras='') or check the repo's CONTRIBUTING docs.",
+            "Timeouts on big repos: set REPOFLOW_TIMEOUT_S higher and retry.",
+        ]
+    )
+    return {
+        "ok": proc.ok,
+        "exit_code": proc.exit_code,
+        "extras": list(extra_tuple),
+        "output": proc.combined(MAX_EXCERPT_CHARS),
+        "next_steps": steps,
+    }
 
 
-def run_tests(repo: str, target: str | None = None, max_failures: int = 25,
-              timeout_s: int | None = None) -> dict:
+def run_tests(
+    repo: str, target: str | None = None, max_failures: int = 25, timeout_s: int | None = None
+) -> dict:
     """Run the repo's pytest suite (or one `target`: a file, dir or node id) in its environment.
 
     Use this to find real, reproducible test failures. Returns counts, the exact command and
@@ -162,9 +211,15 @@ def run_tests(repo: str, target: str | None = None, max_failures: int = 25,
     proc, xml = _run_pytest(root, cmd, timeout_s)
     result, source = _build_result(root, cmd, proc, xml, max(1, max_failures))
     data = result.to_dict()
-    data.update({"exit_code": proc.exit_code, "timed_out": proc.timed_out, "parsed_from": source,
-                 "failures_shown": len(result.failures),
-                 "next_steps": _test_next_steps(result, proc)})
+    data.update(
+        {
+            "exit_code": proc.exit_code,
+            "timed_out": proc.timed_out,
+            "parsed_from": source,
+            "failures_shown": len(result.failures),
+            "next_steps": _test_next_steps(result, proc),
+        }
+    )
     if (not result.failures and not proc.ok) or proc.exit_code not in (0, 1, 2, 3, 4, 5):
         data["output_excerpt"] = proc.combined(MAX_EXCERPT_CHARS)
     return data
@@ -183,8 +238,9 @@ def _default_paths(root: Path) -> list[str]:
     return paths
 
 
-_MISSING_PROBE = ("import importlib.util as u, sys; "
-                  "print(' '.join(m for m in sys.argv[1:] if u.find_spec(m) is None))")
+_MISSING_PROBE = (
+    "import importlib.util as u, sys; print(' '.join(m for m in sys.argv[1:] if u.find_spec(m) is None))"
+)
 
 
 def _ensure_tools(py: str, root: Path, tools: list[str]) -> dict[str, str]:
@@ -192,20 +248,26 @@ def _ensure_tools(py: str, root: Path, tools: list[str]) -> dict[str, str]:
     run_untrusted call is a container start in Docker mode). Returns {tool: error} for failures."""
     probe = run_untrusted([py, "-c", _MISSING_PROBE, *tools], root, timeout_s=120)
     if not probe.ok:
-        missing = list(tools)   # cannot tell; let pip sort it out
+        missing = list(tools)  # cannot tell; let pip sort it out
     else:
         missing = [t for t in probe.stdout.split() if t in tools]
     if not missing:
         return {}
-    install = run_untrusted([py, "-m", "pip", "install", "-q", *(STATIC_TOOLS[t] for t in missing)], root,
-                            timeout_s=600, network=True)
+    install = run_untrusted(
+        [py, "-m", "pip", "install", "-q", *(STATIC_TOOLS[t] for t in missing)],
+        root,
+        timeout_s=600,
+        network=True,
+    )
     if install.ok:
         return {}
     if len(missing) == 1:
         return {missing[0]: f"Could not install {missing[0]}: {install.combined(800)}"}
     errors = {}
     for t in missing:  # one bad package must not block the other
-        one = run_untrusted([py, "-m", "pip", "install", "-q", STATIC_TOOLS[t]], root, timeout_s=600, network=True)
+        one = run_untrusted(
+            [py, "-m", "pip", "install", "-q", STATIC_TOOLS[t]], root, timeout_s=600, network=True
+        )
         if not one.ok:
             errors[t] = f"Could not install {t}: {one.combined(800)}"
     return errors
@@ -213,8 +275,17 @@ def _ensure_tools(py: str, root: Path, tools: list[str]) -> dict[str, str]:
 
 def _tool_cmd(py: str, tool: str, paths: list[str]) -> list[str]:
     if tool == "mypy":
-        return [py, "-m", "mypy", "--ignore-missing-imports", "--no-error-summary",
-                "--show-error-codes", "--no-color-output", "--hide-error-context", *paths]
+        return [
+            py,
+            "-m",
+            "mypy",
+            "--ignore-missing-imports",
+            "--no-error-summary",
+            "--show-error-codes",
+            "--no-color-output",
+            "--hide-error-context",
+            *paths,
+        ]
     return [py, "-m", "pyflakes", *paths]
 
 
@@ -226,8 +297,13 @@ def _is_style(issue: dict) -> bool:
     return issue["code"] in parsers.STYLE_CODES or issue.get("severity") == "note"
 
 
-def run_static_analysis(repo: str, tools: str = "pyflakes,mypy", paths: str | None = None,
-                        include_style: bool = False, max_results: int = 50) -> dict:
+def run_static_analysis(
+    repo: str,
+    tools: str = "pyflakes,mypy",
+    paths: str | None = None,
+    include_style: bool = False,
+    max_results: int = 50,
+) -> dict:
     """Run static analyzers (pyflakes, mypy --ignore-missing-imports) over the repo's code.
 
     Use this to find likely bugs without running tests: undefined names, redefinitions, type
@@ -260,8 +336,10 @@ def run_static_analysis(repo: str, tools: str = "pyflakes,mypy", paths: str | No
         found = _parse_tool(tool, proc.stdout + "\n" + proc.stderr)
         if proc.timed_out:
             timed_out.append(tool)
-            warnings.append(f"{tool} timed out: its results are partial or empty. Narrow `paths` "
-                            "or raise REPOFLOW_TIMEOUT_S and retry.")
+            warnings.append(
+                f"{tool} timed out: its results are partial or empty. Narrow `paths` "
+                "or raise REPOFLOW_TIMEOUT_S and retry."
+            )
         elif not found and not proc.ok:
             errors.append(f"{tool} exited {proc.exit_code} with no parsable output: {proc.combined(800)}")
         issues.extend(found)
@@ -271,16 +349,28 @@ def run_static_analysis(repo: str, tools: str = "pyflakes,mypy", paths: str | No
     for i in issues:
         counts[i["code"]] = counts.get(i["code"], 0) + 1
     cap = max(1, max_results)
-    return {"commit": head_commit(root), "commands": commands, "total": len(issues),
-            "counts_by_code": counts, "issues": issues[:cap], "truncated": len(issues) > cap,
-            "errors": errors, "style_filtered": not include_style,
-            "timed_out": bool(timed_out), "timed_out_tools": timed_out, "warnings": warnings}
+    return {
+        "commit": head_commit(root),
+        "commands": commands,
+        "total": len(issues),
+        "counts_by_code": counts,
+        "issues": issues[:cap],
+        "truncated": len(issues) > cap,
+        "errors": errors,
+        "style_filtered": not include_style,
+        "timed_out": bool(timed_out),
+        "timed_out_tools": timed_out,
+        "warnings": warnings,
+    }
 
 
 def _run_outcome(cases: list[parsers.JunitCase], test_id: str) -> str:
     """Outcome of one requested id in one run (a parametrized id may match several cases)."""
-    mine = [c for c in cases if c.test_id == test_id or c.test_id.startswith(test_id + "[")
-            or c.test_id.startswith(test_id + "::")]
+    mine = [
+        c
+        for c in cases
+        if c.test_id == test_id or c.test_id.startswith(test_id + "[") or c.test_id.startswith(test_id + "::")
+    ]
     if not mine:
         return "missing"
     if any(c.outcome in ("failed", "error") for c in mine):
@@ -309,8 +399,7 @@ _VERDICT_HINT = {
 }
 
 
-def detect_flaky_tests(repo: str, test_ids: list[str], runs: int = 5,
-                       timeout_s: int | None = None) -> dict:
+def detect_flaky_tests(repo: str, test_ids: list[str], runs: int = 5, timeout_s: int | None = None) -> dict:
     """Re-run specific tests `runs` times to tell real bugs from flaky tests.
 
     ALWAYS use this before reporting any test failure as a bug. Pass node ids from run_tests
@@ -326,9 +415,13 @@ def detect_flaky_tests(repo: str, test_ids: list[str], runs: int = 5,
     _check_args(ids)
     runs = min(max(runs, 2), 20)
     tests = [_flaky_entry(t, [_single_run(root, py, t, timeout_s) for _ in range(runs)]) for t in ids]
-    return {"commit": head_commit(root), "command": _command_str(_pytest_cmd(py, ["<test_id>"])),
-            "runs": runs, "tests": tests,
-            "summary": {k: sum(1 for x in tests if x["classification"] == k) for k in _VERDICT_HINT}}
+    return {
+        "commit": head_commit(root),
+        "command": _command_str(_pytest_cmd(py, ["<test_id>"])),
+        "runs": runs,
+        "tests": tests,
+        "summary": {k: sum(1 for x in tests if x["classification"] == k) for k in _VERDICT_HINT},
+    }
 
 
 def _single_run(root: Path, py: str, test_id: str, timeout_s: int | None) -> str:
@@ -341,18 +434,31 @@ def _single_run(root: Path, py: str, test_id: str, timeout_s: int | None) -> str
     failures = parsers.parse_pytest_stdout(proc.stdout).failures
     return "failed" if _run_outcome(failures, test_id) == "failed" else "passed"
 
+
 def _flaky_entry(test_id: str, outcomes: list[str]) -> dict:
     verdict = classify(outcomes)
-    return {"test_id": test_id, "classification": verdict, "passed": outcomes.count("passed"),
-            "failed": outcomes.count("failed"), "outcomes": outcomes, "hint": _VERDICT_HINT[verdict]}
+    return {
+        "test_id": test_id,
+        "classification": verdict,
+        "passed": outcomes.count("passed"),
+        "failed": outcomes.count("failed"),
+        "outcomes": outcomes,
+        "hint": _VERDICT_HINT[verdict],
+    }
 
 
 # ---------------------------------------------------------------- registration
 
+
 def register(mcp) -> None:
     def ann(title: str, read_only: bool, open_world: bool = False) -> ToolAnnotations:
-        return ToolAnnotations(title=title, read_only_hint=read_only, destructive_hint=False,
-                               idempotent_hint=True, open_world_hint=open_world)
+        return ToolAnnotations(
+            title=title,
+            read_only_hint=read_only,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=open_world,
+        )
 
     mcp.tool(annotations=ann("Set up repo environment", read_only=False, open_world=True))(setup_environment)
     mcp.tool(annotations=ann("Run tests", read_only=True))(run_tests)

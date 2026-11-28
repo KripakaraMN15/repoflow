@@ -1,4 +1,5 @@
 """Repo naming, local paths, cloning, current commit."""
+
 from __future__ import annotations
 
 import re

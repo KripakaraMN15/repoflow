@@ -4,6 +4,7 @@ Spawning git is slow on Windows (hundreds of ms per call), so `repo_template(key
 `build(root)` once per session into a cache dir and returns that dir; tests copy it with
 `copy_repo(template, dest)` (a plain file copy, no git calls).
 """
+
 from __future__ import annotations
 
 import os
@@ -15,17 +16,22 @@ from pathlib import Path
 import pytest
 
 GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "commit.gpgsign", "GIT_CONFIG_VALUE_0": "false",
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "commit.gpgsign",
+    "GIT_CONFIG_VALUE_0": "false",
 }
 
 
 def run_git(root: Path, *args: str, env: dict[str, str] | None = None) -> str:
     """Run git with a fixed identity (no `git config` calls needed); return stripped stdout."""
     full_env = {**os.environ, **GIT_ENV, **(env or {})}
-    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True,
-                          env=full_env).stdout.strip()
+    return subprocess.run(
+        ["git", *args], cwd=root, check=True, capture_output=True, text=True, env=full_env
+    ).stdout.strip()
 
 
 def commit_all(root: Path, msg: str, env: dict[str, str] | None = None) -> None:

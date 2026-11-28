@@ -8,6 +8,7 @@ Two hooks:
 
 Stdlib only. Nothing is registered by default.
 """
+
 from __future__ import annotations
 
 import threading
@@ -72,8 +73,7 @@ def attest(repo: str, finding_id: str, kind: str, payload: dict) -> dict:
     if fn is None:
         return dict(NOT_RECORDED)
     rec = fn(repo, finding_id, kind, payload)
-    return {"attested": True, "kind": kind,
-            "binding": rec.get("binding") if isinstance(rec, dict) else None}
+    return {"attested": True, "kind": kind, "binding": rec.get("binding") if isinstance(rec, dict) else None}
 
 
 def reset() -> None:

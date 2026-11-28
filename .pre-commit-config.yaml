@@ -1,5 +1,11 @@
-# Lite leak protection. Install once: pip install pre-commit && pre-commit install -t pre-commit -t pre-push
+# Lint (ruff) and Lite leak protection. Install once: pip install pre-commit && pre-commit install -t pre-commit -t pre-push
 repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
   - repo: local
     hooks:
       # On commit: check only the staged files (read from the git index).

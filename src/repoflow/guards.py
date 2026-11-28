@@ -8,6 +8,7 @@ Safety rules for editing the settings file:
 - never overwrite a file that is not valid JSON (or not a JSON object);
 - keep every other setting and rule; back up the old file before writing; idempotent.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,8 +22,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 DENY_RULES = ("Bash(gh pr create:*)", "Bash(gh api:*)", "Bash(git push:*)")
-NOT_TTY = ("Refusing: stdin is not an interactive terminal. Run this yourself in a terminal, "
-           "or pass --yes if you really mean it.")
+NOT_TTY = (
+    "Refusing: stdin is not an interactive terminal. Run this yourself in a terminal, "
+    "or pass --yes if you really mean it."
+)
 
 
 class GuardsError(Exception):
@@ -43,6 +46,7 @@ def stdin_is_console(stream=None) -> bool:
             return True
         import ctypes
         import msvcrt
+
         handle = msvcrt.get_osfhandle(fd)
         mode = ctypes.c_uint32()
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -112,9 +116,14 @@ def _dump(data: dict) -> str:
 
 
 def _diff(path: Path, old: dict, new: dict) -> str:
-    return "".join(difflib.unified_diff(
-        _dump(old).splitlines(keepends=True), _dump(new).splitlines(keepends=True),
-        fromfile=f"{path} (current)", tofile=f"{path} (new)"))
+    return "".join(
+        difflib.unified_diff(
+            _dump(old).splitlines(keepends=True),
+            _dump(new).splitlines(keepends=True),
+            fromfile=f"{path} (current)",
+            tofile=f"{path} (new)",
+        )
+    )
 
 
 def _write(path: Path, data: dict, had_file: bool) -> Path | None:
@@ -141,13 +150,18 @@ def _write(path: Path, data: dict, had_file: bool) -> Path | None:
     return backup
 
 
-def _change(path: Path, add: bool, yes: bool, out: Callable[[str], None],
-            read: Callable[[str], str], isatty: Callable[[], bool]) -> int:
+def _change(
+    path: Path,
+    add: bool,
+    yes: bool,
+    out: Callable[[str], None],
+    read: Callable[[str], str],
+    isatty: Callable[[], bool],
+) -> int:
     data, text = load_settings(path)
     new = with_rules(data, add)
     if _deny(new) == _deny(data):
-        out(f"No change needed: RepoFlow deny rules are already "
-            f"{'present' if add else 'absent'} in {path}.")
+        out(f"No change needed: RepoFlow deny rules are already {'present' if add else 'absent'} in {path}.")
         return 0
     out(_diff(path, data, new).rstrip("\n"))
     if not yes:
@@ -159,8 +173,7 @@ def _change(path: Path, add: bool, yes: bool, out: Callable[[str], None],
             out("Cancelled. Nothing was changed.")
             return 1
     # Re-check the file did not change while we were waiting for the answer.
-    if path.exists() != (text is not None) or (
-            text is not None and load_settings(path)[1] != text):
+    if path.exists() != (text is not None) or (text is not None and load_settings(path)[1] != text):
         out(f"{path} changed while waiting for your answer. Nothing was written; run again.")
         return 2
     backup = _write(path, new, had_file=text is not None)
@@ -177,24 +190,39 @@ def _status(path: Path, out: Callable[[str], None]) -> int:
     for r in DENY_RULES:
         out(f"  [{'x' if r in deny else ' '}] {r}")
     missing = [r for r in DENY_RULES if r not in deny]
-    out("All RepoFlow deny rules are installed." if not missing
-        else "Run `repoflow guards install` to add the missing rules.")
+    out(
+        "All RepoFlow deny rules are installed."
+        if not missing
+        else "Run `repoflow guards install` to add the missing rules."
+    )
     return 0
 
 
-def main(argv: list[str] | None = None, *, read: Callable[[str], str] = input,
-         out: Callable[[str], None] = print, isatty: Callable[[], bool] = _isatty,
-         home: Path | None = None, cwd: Path | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    read: Callable[[str], str] = input,
+    out: Callable[[str], None] = print,
+    isatty: Callable[[], bool] = _isatty,
+    home: Path | None = None,
+    cwd: Path | None = None,
+) -> int:
     """Entry point for `repoflow guards ...` (argv excludes the leading 'guards')."""
-    p = argparse.ArgumentParser(prog="repoflow guards",
-                                description="Manage Claude Code deny rules for GitHub writes.")
+    p = argparse.ArgumentParser(
+        prog="repoflow guards", description="Manage Claude Code deny rules for GitHub writes."
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name, help_ in (("install", "add the deny rules (shows a diff, asks first)"),
-                        ("status", "show which deny rules are present"),
-                        ("remove", "remove the deny rules (shows a diff, asks first)")):
+    for name, help_ in (
+        ("install", "add the deny rules (shows a diff, asks first)"),
+        ("status", "show which deny rules are present"),
+        ("remove", "remove the deny rules (shows a diff, asks first)"),
+    ):
         sp = sub.add_parser(name, help=help_)
-        sp.add_argument("--project", action="store_true",
-                        help="use ./.claude/settings.json instead of ~/.claude/settings.json")
+        sp.add_argument(
+            "--project",
+            action="store_true",
+            help="use ./.claude/settings.json instead of ~/.claude/settings.json",
+        )
         if name != "status":
             sp.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
     try:

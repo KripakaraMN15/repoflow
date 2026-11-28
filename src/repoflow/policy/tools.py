@@ -1,4 +1,5 @@
 """Layer 0 "Policy" tools: contribution playbook, AI policy, repo-specific steps, PR readiness."""
+
 from __future__ import annotations
 
 import json
@@ -37,9 +38,14 @@ def check_ai_policy(repo: str, finding_id: str | None = None) -> dict:
     res = playbook.ai_policy(repo)
     if finding_id:
         from repoflow.core.store import FindingStore
+
         FindingStore(repo).get(finding_id)  # clear error for unknown ids
-        res["attestation"] = _attest(repo, finding_id, "ai_policy",
-                                     {"status": res["status"], "quotes": res["quotes"], "commit": res["commit"]})
+        res["attestation"] = _attest(
+            repo,
+            finding_id,
+            "ai_policy",
+            {"status": res["status"], "quotes": res["quotes"], "commit": res["commit"]},
+        )
     else:
         res["attestation"] = {"attested": False, "reason": "not recorded in Lite"}
     return res
@@ -65,8 +71,12 @@ def check_pr_readiness(repo: str, finding_id: str, pr_body: str | None = None) -
     Returns passed, checks[{name, ok, detail}] and next. Lite does not record the result."""
     res = playbook.readiness(repo, finding_id, pr_body)
     ai = playbook.ai_policy(repo)
-    res["ai_policy_attestation"] = _attest(repo, finding_id, "ai_policy",
-                                           {"status": ai["status"], "quotes": ai["quotes"], "commit": ai["commit"]})
+    res["ai_policy_attestation"] = _attest(
+        repo,
+        finding_id,
+        "ai_policy",
+        {"status": ai["status"], "quotes": ai["quotes"], "commit": ai["commit"]},
+    )
     if res["passed"]:
         res["attestation"] = _attest(repo, finding_id, "readiness", res)
     else:
@@ -85,7 +95,18 @@ def register(mcp) -> None:
         (get_contribution_steps, "Contribution steps", True, True),
         (check_pr_readiness, "Check PR readiness", False, True),
     ):
-        mcp.tool(annotations=ToolAnnotations(title=title, read_only_hint=read_only, destructive_hint=False,
-                                             idempotent_hint=idempotent, open_world_hint=True))(fn)
-    mcp.resource("playbook://{owner}/{name}", name="playbook", mime_type="application/json",
-                 description="The repo's contribution playbook (Layer 0), as JSON.")(playbook_resource)
+        mcp.tool(
+            annotations=ToolAnnotations(
+                title=title,
+                read_only_hint=read_only,
+                destructive_hint=False,
+                idempotent_hint=idempotent,
+                open_world_hint=True,
+            )
+        )(fn)
+    mcp.resource(
+        "playbook://{owner}/{name}",
+        name="playbook",
+        mime_type="application/json",
+        description="The repo's contribution playbook (Layer 0), as JSON.",
+    )(playbook_resource)

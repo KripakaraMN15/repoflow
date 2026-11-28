@@ -1,4 +1,5 @@
 """Builds the RepoMap, hotspot ranking and architecture summary. Tools in tools.py are thin wrappers."""
+
 from __future__ import annotations
 
 import json
@@ -31,23 +32,32 @@ def build_repo_map(repo: str, root: Path, commit: str | None = None) -> RepoMap:
     files = [e.path for e in entries]
     graph = build_graph(root, entries)
     pyproject = scan.load_pyproject(root)
-    languages = scan.language_lines(files, {e.path: graph.line_counts[e.rel] for e in entries
-                                             if e.rel in graph.line_counts})
+    languages = scan.language_lines(
+        files, {e.path: graph.line_counts[e.rel] for e in entries if e.rel in graph.line_counts}
+    )
     framework, command, notes = scan.detect_tests(files, root, pyproject)
     native = scan.native_code_note(languages, root)
     if native:
         notes.append(native)
     if graph.unparsable:
         shown = ", ".join(graph.unparsable[:5])
-        notes.append(f"{len(graph.unparsable)} Python file(s) failed to parse (Python 2 or templates?): {shown}")
+        notes.append(
+            f"{len(graph.unparsable)} Python file(s) failed to parse (Python 2 or templates?): {shown}"
+        )
     if "Python" not in languages:
         notes.append("No Python code found: RepoFlow v1 only supports Python repos.")
     return RepoMap(
-        repo=parse_repo(repo), commit=commit or fast_head(root), root=str(root),
-        languages=languages, packages=scan.top_level_packages(files, root),
+        repo=parse_repo(repo),
+        commit=commit or fast_head(root),
+        root=str(root),
+        languages=languages,
+        packages=scan.top_level_packages(files, root),
         entry_points=scan.entry_points(files, root, pyproject),
-        test_framework=framework, test_command=command, modules=_modules(graph),
-        readme_summary=scan.readme_excerpt(root), notes=notes,
+        test_framework=framework,
+        test_command=command,
+        modules=_modules(graph),
+        readme_summary=scan.readme_excerpt(root),
+        notes=notes,
     )
 
 
@@ -71,7 +81,7 @@ def load_or_build_map(repo: str, root: Path, refresh: bool) -> tuple[dict, bool]
 
 
 _CHURN: OrderedDict[tuple[str, str, str], tuple[float, Churn]] = OrderedDict()
-_CHURN_TTL_S = 600      # relative windows ("12 months ago") drift with the clock
+_CHURN_TTL_S = 600  # relative windows ("12 months ago") drift with the clock
 _CHURN_LIMIT = 32
 _CHURN_LOCK = threading.Lock()
 
@@ -104,12 +114,19 @@ def hotspots(root: Path, top: int, since: str) -> dict:
             continue
         funcs = sorted(mod.complexities, key=lambda f: f.complexity, reverse=True)
         total = sum(f.complexity for f in funcs)
-        rows.append({
-            "file": mod.path, "churn": commits, "lines_changed": churn.lines_changed.get(mod.path, 0),
-            "complexity_total": total, "complexity_max": funcs[0].complexity if funcs else 0,
-            "lines": mod.lines,
-            "top_functions": [{"name": f.name, "line": f.line, "complexity": f.complexity} for f in funcs[:3]],
-        })
+        rows.append(
+            {
+                "file": mod.path,
+                "churn": commits,
+                "lines_changed": churn.lines_changed.get(mod.path, 0),
+                "complexity_total": total,
+                "complexity_max": funcs[0].complexity if funcs else 0,
+                "lines": mod.lines,
+                "top_functions": [
+                    {"name": f.name, "line": f.line, "complexity": f.complexity} for f in funcs[:3]
+                ],
+            }
+        )
     max_churn = max((r["churn"] for r in rows), default=1)
     max_cx = max((r["complexity_total"] for r in rows), default=1) or 1
     for r in rows:
@@ -121,10 +138,13 @@ def hotspots(root: Path, top: int, since: str) -> dict:
     if is_shallow(root):
         notes.append("Shallow clone: churn only covers the fetched history and may be undercounted.")
     return {
-        "commit": head, "since": since, "files_considered": len(rows),
+        "commit": head,
+        "since": since,
+        "files_considered": len(rows),
         "hotspots": [{"rank": i + 1, **r} for i, r in enumerate(rows[:top])],
         "method": "score = (churn / max churn) x (total cyclomatic complexity / max total), test files excluded",
-        "evidence_command": churn.command, "notes": notes,
+        "evidence_command": churn.command,
+        "notes": notes,
     }
 
 
@@ -132,7 +152,9 @@ def architecture(root: Path) -> dict:
     graph = build_graph(root)
     prod = graph.production()
     if not prod:
-        raise RepoFlowError("No non-test Python modules found. Check the repo is Python and run analyze_repo.")
+        raise RepoFlowError(
+            "No non-test Python modules found. Check the repo is Python and run analyze_repo."
+        )
     edges = {n: {d for d in m.imports if d in prod} for n, m in prod.items()}
     fan_in: Counter[str] = Counter(d for deps in edges.values() for d in deps)
 
@@ -145,7 +167,8 @@ def architecture(root: Path) -> dict:
     cycles = find_cycles(edges)
     return {
         "commit": fast_head(root),
-        "module_count": len(prod), "import_edges": sum(len(d) for d in edges.values()),
+        "module_count": len(prod),
+        "import_edges": sum(len(d) for d in edges.values()),
         "core_modules": core,
         "leaf_modules": [entry(n, imported_by=fan_in[n]) for n in leaves[:TOP_LIST]],
         "most_dependent": [entry(n, imports=len(edges[n])) for n in fan_out[:TOP_LIST] if edges[n]],

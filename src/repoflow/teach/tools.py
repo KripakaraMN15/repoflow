@@ -1,4 +1,5 @@
 """Layer 4 "Teach": evidence-ledger tools, teaching cards, audit report, workflow prompts."""
+
 from __future__ import annotations
 
 import json
@@ -12,15 +13,31 @@ from . import ledger, prompts
 
 def _ann(title: str, read_only: bool, idempotent: bool) -> ToolAnnotations:
     """All teach tools are local-only; writes touch only the RepoFlow ledger/artifact dir."""
-    return ToolAnnotations(title=title, read_only_hint=read_only, destructive_hint=False,
-                           idempotent_hint=idempotent, open_world_hint=False)
+    return ToolAnnotations(
+        title=title,
+        read_only_hint=read_only,
+        destructive_hint=False,
+        idempotent_hint=idempotent,
+        open_world_hint=False,
+    )
 
 
 def record_finding(
-    repo: str, title: str, source: str, file: str | None = None, line: int | None = None,
-    function: str | None = None, what: str = "", why: str = "", repro: str = "",
-    severity: str = "medium", confidence: str = "medium", evidence_command: str | None = None,
-    evidence_output: str = "", test_id: str | None = None, introduced_in: str | None = None,
+    repo: str,
+    title: str,
+    source: str,
+    file: str | None = None,
+    line: int | None = None,
+    function: str | None = None,
+    what: str = "",
+    why: str = "",
+    repro: str = "",
+    severity: str = "medium",
+    confidence: str = "medium",
+    evidence_command: str | None = None,
+    evidence_output: str = "",
+    test_id: str | None = None,
+    introduced_in: str | None = None,
     evidence_exit_code: int | None = None,
 ) -> dict:
     """Save a bug to the local evidence ledger (no GitHub calls). Use after you have reproduced a bug.
@@ -31,19 +48,47 @@ def record_finding(
     file is repo-relative and must be given with line (1-based). The evidence is stamped with the
     repo HEAD commit and UTC time. Returns the stored finding, including its id (e.g. "F-001")."""
     return ledger.record(
-        repo, title, source, file, line, function, what, why, repro, severity, confidence,
-        evidence_command, evidence_output, test_id, introduced_in, evidence_exit_code,
+        repo,
+        title,
+        source,
+        file,
+        line,
+        function,
+        what,
+        why,
+        repro,
+        severity,
+        confidence,
+        evidence_command,
+        evidence_output,
+        test_id,
+        introduced_in,
+        evidence_exit_code,
     ).to_dict()
 
 
 def update_finding(
-    repo: str, finding_id: str, title: str | None = None, status: str | None = None,
-    severity: str | None = None, confidence: str | None = None, file: str | None = None,
-    line: int | None = None, function: str | None = None, what: str | None = None,
-    why: str | None = None, repro: str | None = None, introduced_in: str | None = None,
-    fix_options: list[dict] | None = None, lesson: str | None = None, issue_url: str | None = None,
-    pr_url: str | None = None, evidence_command: str | None = None, evidence_output: str = "",
-    test_id: str | None = None, evidence_exit_code: int | None = None,
+    repo: str,
+    finding_id: str,
+    title: str | None = None,
+    status: str | None = None,
+    severity: str | None = None,
+    confidence: str | None = None,
+    file: str | None = None,
+    line: int | None = None,
+    function: str | None = None,
+    what: str | None = None,
+    why: str | None = None,
+    repro: str | None = None,
+    introduced_in: str | None = None,
+    fix_options: list[dict] | None = None,
+    lesson: str | None = None,
+    issue_url: str | None = None,
+    pr_url: str | None = None,
+    evidence_command: str | None = None,
+    evidence_output: str = "",
+    test_id: str | None = None,
+    evidence_exit_code: int | None = None,
 ) -> dict:
     """Change a recorded finding; only the fields you pass are changed.
 
@@ -53,12 +98,29 @@ def update_finding(
     {"title", "description", "tradeoff", "recommended": bool} and at most one is recommended.
     Returns the updated finding."""
     changes = {
-        "title": title, "status": status, "severity": severity, "confidence": confidence,
-        "file": file, "line": line, "function": function, "what": what, "why": why, "repro": repro,
-        "introduced_in": introduced_in, "lesson": lesson, "issue_url": issue_url, "pr_url": pr_url,
+        "title": title,
+        "status": status,
+        "severity": severity,
+        "confidence": confidence,
+        "file": file,
+        "line": line,
+        "function": function,
+        "what": what,
+        "why": why,
+        "repro": repro,
+        "introduced_in": introduced_in,
+        "lesson": lesson,
+        "issue_url": issue_url,
+        "pr_url": pr_url,
     }
     return ledger.update(
-        repo, finding_id, changes, fix_options, evidence_command, evidence_output, test_id,
+        repo,
+        finding_id,
+        changes,
+        fix_options,
+        evidence_command,
+        evidence_output,
+        test_id,
         evidence_exit_code,
     ).to_dict()
 
@@ -106,7 +168,11 @@ def register(mcp) -> None:
         (export_report, "Export audit report", False, True),
     ):
         mcp.tool(annotations=_ann(title, read_only, idempotent))(fn)
-    mcp.resource("findings://{owner}/{name}", name="findings", mime_type="application/json",
-                 description="All recorded findings for a repo, as JSON.")(findings_resource)
+    mcp.resource(
+        "findings://{owner}/{name}",
+        name="findings",
+        mime_type="application/json",
+        description="All recorded findings for a repo, as JSON.",
+    )(findings_resource)
     mcp.prompt(description="Full end-to-end bug audit workflow for a Python repo.")(prompts.audit_repo)
     mcp.prompt(description="Investigate a finding and teach it to a junior dev.")(prompts.explain_bug)

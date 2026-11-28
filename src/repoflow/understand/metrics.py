@@ -1,4 +1,5 @@
 """Approximate cyclomatic complexity (ast) and git churn (git log --numstat)."""
+
 from __future__ import annotations
 
 import ast
@@ -11,8 +12,15 @@ from repoflow.core.proc import run
 from repoflow.core.workspace import RepoFlowError, head_commit
 
 _BRANCH_NODES = (
-    ast.If, ast.For, ast.AsyncFor, ast.While, ast.IfExp, ast.ExceptHandler,
-    ast.comprehension, ast.Assert, ast.match_case,
+    ast.If,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.IfExp,
+    ast.ExceptHandler,
+    ast.comprehension,
+    ast.Assert,
+    ast.match_case,
 )
 _FUNC_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _SINCE_RE = re.compile(r"^(\d+\s*(day|week|month|year)s?(\s+ago)?|\d{4}-\d{2}-\d{2})$", re.I)
@@ -20,7 +28,7 @@ _SINCE_RE = re.compile(r"^(\d+\s*(day|week|month|year)s?(\s+ago)?|\d{4}-\d{2}-\d
 
 @dataclass
 class FunctionComplexity:
-    name: str            # qualified, e.g. "Class.method"
+    name: str  # qualified, e.g. "Class.method"
     line: int
     complexity: int
 
@@ -73,14 +81,23 @@ def validate_since(since: str) -> str:
 
 @dataclass
 class Churn:
-    commits: Counter[str]        # file -> number of commits touching it
+    commits: Counter[str]  # file -> number of commits touching it
     lines_changed: Counter[str]  # file -> added + deleted lines
     command: str
 
 
 def git_churn(root: Path, since: str) -> Churn:
-    cmd = ["git", "log", f"--since={since}", "--no-renames", "--no-merges",
-           "--numstat", "--format=%H", "--", "*.py"]
+    cmd = [
+        "git",
+        "log",
+        f"--since={since}",
+        "--no-renames",
+        "--no-merges",
+        "--numstat",
+        "--format=%H",
+        "--",
+        "*.py",
+    ]
     r = run(cmd, cwd=root, timeout_s=300)
     if not r.ok:
         raise RepoFlowError(f"git log failed in {root}: {r.combined(1000)}. Is this a git clone?")

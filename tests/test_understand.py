@@ -1,12 +1,13 @@
 """Tests for repoflow.understand: no network, tiny git repos built in tmp_path."""
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 import pytest
-from conftest import commit_all, copy_repo, run_git
 
+from conftest import commit_all, copy_repo, run_git
 from repoflow.core.workspace import RepoFlowError, repo_path
 from repoflow.understand import tools
 from repoflow.understand.graph import find_cycles, module_name
@@ -140,6 +141,7 @@ def test_module_name_layouts(tmp_path):
 
 def test_complexity_counts_branches_and_nesting():
     import ast
+
     src = (
         "class C:\n"
         "    def m(self, x):\n"
@@ -159,9 +161,11 @@ def test_find_cycles_and_since():
 
 def test_register_exposes_tools_and_resource():
     from mcp.server.mcpserver import MCPServer
+
     srv = MCPServer("t")
     tools.register(srv)
     import asyncio
+
     names = {t.name for t in asyncio.run(srv.list_tools())}
     assert {"analyze_repo", "find_hotspots", "get_architecture"} <= names
 
@@ -172,7 +176,8 @@ def test_graph_cache_sees_uncommitted_edits(repo):
     (repo / "src/proj/b.py").write_text("x = 1\n", encoding="utf-8")  # breaks the a<->b cycle
     assert tools.get_architecture(REPO)["import_cycles"] == []
     (repo / "src/proj/core.py").write_text(
-        "def run(x):\n    if x:\n        if x > 1:\n            return 1\n    return 0\n", encoding="utf-8")
+        "def run(x):\n    if x:\n        if x > 1:\n            return 1\n    return 0\n", encoding="utf-8"
+    )
     top = tools.find_hotspots(REPO)["hotspots"][0]
     assert top["file"] == "src/proj/core.py" and top["complexity_total"] == 3
 
@@ -180,6 +185,7 @@ def test_graph_cache_sees_uncommitted_edits(repo):
 def test_walkers_agree_and_fast_head_matches_git(repo):
     from repoflow.understand.metrics import fast_head, is_shallow
     from repoflow.understand.walk import iter_entries, iter_files
+
     assert [e.path for e in iter_entries(repo)] == list(iter_files(repo))
     assert all(e.rel == e.path.relative_to(repo).as_posix() for e in iter_entries(repo))
     head = run_git(repo, "rev-parse", "HEAD")

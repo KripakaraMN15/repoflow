@@ -2,13 +2,15 @@
 
 No I/O here: everything takes text and returns plain data, so it is easy to unit test.
 """
+
 from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import Callable, Literal
+from typing import Literal
 
 from repoflow.core.models import Location
 
@@ -41,7 +43,7 @@ class JunitCase:
     test_id: str
     outcome: CaseOutcome
     message: str = ""
-    text: str = ""          # failure/error body (the traceback)
+    text: str = ""  # failure/error body (the traceback)
     time_s: float = 0.0
 
 
@@ -63,8 +65,10 @@ class StdoutReport:
 
 # ---------------------------------------------------------------- JUnit XML
 
-def junit_test_id(classname: str, name: str, file: str | None = None,
-                  is_file: Callable[[str], bool] | None = None) -> str:
+
+def junit_test_id(
+    classname: str, name: str, file: str | None = None, is_file: Callable[[str], bool] | None = None
+) -> str:
     """Turn JUnit (classname, name) into a pytest node id like tests/test_x.py::TestA::test_y.
 
     `file` (xunit1 attribute) is authoritative when present. Otherwise the module/class split
@@ -76,7 +80,7 @@ def junit_test_id(classname: str, name: str, file: str | None = None,
         return name
     if file:
         module_parts = PurePosixPath(file.replace("\\", "/")).with_suffix("").parts
-        classes = parts[len(module_parts):] if parts[:len(module_parts)] == list(module_parts) else []
+        classes = parts[len(module_parts) :] if parts[: len(module_parts)] == list(module_parts) else []
         return "::".join([file.replace("\\", "/"), *classes, name])
     split = _module_split(parts, is_file)
     module = "/".join(parts[:split]) + ".py"
@@ -132,6 +136,7 @@ def _float(value: str | None) -> float:
 
 # ---------------------------------------------------------------- stdout fallback
 
+
 def parse_pytest_stdout(text: str) -> StdoutReport:
     """Best-effort parse of pytest console output when no JUnit XML was produced."""
     counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0}
@@ -183,6 +188,7 @@ def _section_for(test_id: str, sections: dict[str, str]) -> str:
 
 # ---------------------------------------------------------------- tracebacks
 
+
 def parse_frames(traceback_text: str) -> list[Frame]:
     """Extract stack frames (outermost first) from pytest-style or native Python tracebacks."""
     frames = []
@@ -203,7 +209,7 @@ def to_repo_relative(path: str, roots: tuple[str, ...]) -> str | None:
         for root in roots:
             r = root.replace("\\", "/").rstrip("/") + "/"
             if p.lower().startswith(r.lower()):
-                return p[len(r):]
+                return p[len(r) :]
         return None
     p = p.removeprefix("./")
     return None if p.startswith("../") else p
@@ -216,8 +222,12 @@ def _is_absolute(p: str) -> bool:
 def is_test_file(rel_path: str) -> bool:
     parts = PurePosixPath(rel_path).parts
     name = parts[-1] if parts else ""
-    return (name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"
-            or any(part in _TEST_DIRS for part in parts[:-1]))
+    return (
+        name.startswith("test_")
+        or name.endswith("_test.py")
+        or name == "conftest.py"
+        or any(part in _TEST_DIRS for part in parts[:-1])
+    )
 
 
 def bug_location(traceback_text: str, roots: tuple[str, ...]) -> Location | None:
@@ -247,10 +257,13 @@ _PYFLAKES_CODES: list[tuple[str, str]] = [
 ]
 STYLE_CODES = frozenset({"F401", "F403", "F405", "F541", "F841"})
 
-_PYFLAKES_LINE = re.compile(r"^(?P<file>(?:[A-Za-z]:)?[^:\n]+?):(?P<line>\d+):(?:(?P<col>\d+):?)? (?P<msg>.+)$")
+_PYFLAKES_LINE = re.compile(
+    r"^(?P<file>(?:[A-Za-z]:)?[^:\n]+?):(?P<line>\d+):(?:(?P<col>\d+):?)? (?P<msg>.+)$"
+)
 _MYPY_LINE = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^:\n]+?\.pyi?):(?P<line>\d+):(?:\d+:)? (?P<sev>error|note|warning): "
-    r"(?P<msg>.+?)(?:  \[(?P<code>[\w-]+)\])?$")
+    r"(?P<msg>.+?)(?:  \[(?P<code>[\w-]+)\])?$"
+)
 
 
 def pyflakes_code(message: str) -> str:
@@ -268,8 +281,15 @@ def parse_pyflakes(text: str) -> list[dict]:
         if not m:
             continue
         msg = m.group("msg").strip()
-        out.append({"file": _posix(m.group("file")), "line": int(m.group("line")),
-                    "code": pyflakes_code(msg), "message": msg, "tool": "pyflakes"})
+        out.append(
+            {
+                "file": _posix(m.group("file")),
+                "line": int(m.group("line")),
+                "code": pyflakes_code(msg),
+                "message": msg,
+                "tool": "pyflakes",
+            }
+        )
     return out
 
 
@@ -280,9 +300,16 @@ def parse_mypy(text: str) -> list[dict]:
         if not m:
             continue
         code = m.group("code") or ("note" if m.group("sev") == "note" else "misc")
-        out.append({"file": _posix(m.group("file")), "line": int(m.group("line")),
-                    "code": code, "message": m.group("msg").strip(), "tool": "mypy",
-                    "severity": m.group("sev")})
+        out.append(
+            {
+                "file": _posix(m.group("file")),
+                "line": int(m.group("line")),
+                "code": code,
+                "message": m.group("msg").strip(),
+                "tool": "mypy",
+                "severity": m.group("sev"),
+            }
+        )
     return out
 
 

@@ -1,4 +1,5 @@
 """Tests for `repoflow guards`. Only tmp_path is touched; HOME is monkeypatched."""
+
 from __future__ import annotations
 
 import json
@@ -55,8 +56,7 @@ def test_install_missing_file_creates_it(home):
 
 
 def test_install_keeps_existing_settings_and_backs_up(home):
-    orig = {"model": "x", "permissions": {"allow": ["Bash(ls:*)"], "deny": ["Read(.env)"]},
-            "hooks": {"a": 1}}
+    orig = {"model": "x", "permissions": {"allow": ["Bash(ls:*)"], "deny": ["Read(.env)"]}, "hooks": {"a": 1}}
     write(settings(home), orig)
     code, _, _ = run(["install"])
     assert code == 0
@@ -103,8 +103,10 @@ def test_yes_skips_prompt_without_tty(home):
     assert json.loads(settings(home).read_text())["permissions"]["deny"] == list(DENY_RULES)
 
 
-@pytest.mark.parametrize("content", ["{not json", "[1, 2]", '{"permissions": []}',
-                                     '{"permissions": {"deny": "x"}}', '{"permissions": null}'])
+@pytest.mark.parametrize(
+    "content",
+    ["{not json", "[1, 2]", '{"permissions": []}', '{"permissions": {"deny": "x"}}', '{"permissions": null}'],
+)
 def test_never_overwrites_unusable_file(home, content):
     write(settings(home), content)
     code, text, asked = run(["install", "--yes"])
@@ -178,6 +180,7 @@ def test_nul_redirected_stdin_is_not_a_console(monkeypatch):
     # On Windows `< NUL` makes isatty() True; it must still be refused.
     import os
     import sys
+
     with open(os.devnull) as nul:
         assert guards.stdin_is_console(nul) is False
         monkeypatch.setattr(sys, "stdin", nul)
@@ -186,4 +189,5 @@ def test_nul_redirected_stdin_is_not_a_console(monkeypatch):
 
 def test_stream_without_fileno_is_not_a_console():
     import io
+
     assert guards.stdin_is_console(io.StringIO("y\n")) is False

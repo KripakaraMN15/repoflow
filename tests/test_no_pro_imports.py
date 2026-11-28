@@ -3,6 +3,7 @@
 Runs against the Lite repo root (parent of tests/), or REPOFLOW_LITE_ROOT if set.
 Skips when there is no src/repoflow (e.g. in the tooling draft folder).
 """
+
 from __future__ import annotations
 
 import ast
@@ -61,7 +62,8 @@ def imported_names(path: Path) -> list[tuple[int, str]]:
             out.append((node.lineno, base_name))
             out += [(node.lineno, f"{base_name}.{a.name}") for a in node.names]
         elif isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) in {
-            "import_module", "__import__"
+            "import_module",
+            "__import__",
         }:
             if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
                 out.append((node.lineno, node.args[0].value))
@@ -91,8 +93,14 @@ def test_server_import_loads_no_pro_modules(tmp_path):
         "print(json.dumps({'mods': sorted(sys.modules), 'MODULES': list(getattr(s, 'MODULES', []))}))"
     )
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    r = subprocess.run([sys.executable, "-B", "-c", code, str(ROOT / "src")],
-                       capture_output=True, text=True, timeout=120, env=env, cwd=str(tmp_path))
+    r = subprocess.run(
+        [sys.executable, "-B", "-c", code, str(ROOT / "src")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        cwd=str(tmp_path),
+    )
     assert r.returncode == 0, r.stderr
     data = json.loads(r.stdout.strip().splitlines()[-1])
     loaded = [m for m in data["mods"] if is_pro_module(m)]
