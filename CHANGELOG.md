@@ -11,6 +11,7 @@ Add your change under **Unreleased** when users will notice it.
 ### Added
 
 - Documentation for configuring RepoFlow Lite with other MCP clients, including stdio setup, Windows executable paths, and sandbox options.
+- Demo GIF in the README (`docs/assets/demo.gif`), made from a real run on more-itertools, plus `scripts/make_demo_gif.py` to regenerate it.
 
 ## [0.2.0] - 2026-11-28
 

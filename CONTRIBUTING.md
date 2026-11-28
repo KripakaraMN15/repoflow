@@ -98,6 +98,9 @@ Beyond what ruff checks, match the code around you:
 5. Run `python -m pytest -q` and `pre-commit run --all-files` locally. CI must be green before review.
 6. Give the PR a Conventional Commit title (`fix: ...`, `feat: ...`). We squash on merge, so the title becomes the commit message.
 7. Fill in the whole template: what changed, why, how you tested it, and AI use. The `pr-checks` job fails if the title, "What does this PR do?" or "AI use" is missing.
+   - GitHub only pre-fills the template when you open the PR **on the website**. Using the `gh` CLI or an AI tool to write the PR? Run `gh pr create --template PULL_REQUEST_TEMPLATE.md`, or paste [the template](.github/PULL_REQUEST_TEMPLATE.md) into the description yourself.
+   - If `pr-checks` fails, just **edit the PR description**. No new commit is needed; the check re-runs by itself. Its job summary shows what to fix.
+   - Careful with backticks in `gh pr create --body "..."`: your shell runs anything inside them. Prefer `--body-file`.
 8. Link the issue (`Fixes #123`).
 9. Expect review comments. Push follow-up commits and reply to each comment.
 
