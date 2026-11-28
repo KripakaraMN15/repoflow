@@ -14,6 +14,10 @@ An [MCP](https://modelcontextprotocol.io) server that helps you understand a rep
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
+<img src="docs/assets/demo.gif" width="900" alt="Terminal demo: RepoFlow Lite maps more-itertools, ranks hotspots, reads its contribution playbook (AI policy: banned), runs 772 tests in Docker, and turns a pyflakes hit into a teaching card.">
+
+<sub>Real run on <a href="https://github.com/more-itertools/more-itertools/tree/aa9977698a5e6ae15d3fdfac08a5fc5621c4e179">more-itertools/more-itertools @ aa99776</a>, output trimmed. Regenerate with <code>scripts/make_demo_gif.py</code>.</sub>
+
 [Quickstart](#quickstart) · [Features](#features) · [How it works](#how-it-works) · [Contributing](#contributing) · [Roadmap](#roadmap)
 
 </div>

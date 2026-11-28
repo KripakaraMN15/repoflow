@@ -8,6 +8,10 @@ Add your change under **Unreleased** when users will notice it.
 
 ## [Unreleased]
 
+### Added
+
+- Demo GIF in the README (`docs/assets/demo.gif`), made from a real run on more-itertools, plus `scripts/make_demo_gif.py` to regenerate it.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
