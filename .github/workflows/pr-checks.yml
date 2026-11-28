@@ -44,8 +44,11 @@ jobs:
               text = re.sub(r"<!--.*?-->", "", body, flags=re.S)  # drop template hints
 
               # 2. Description is not empty: the "What does this PR do?" section has real text.
+              # Headings may be ##, ### or #### and any letter case.
               def section(name):
-                  m = re.search(rf"^##\s*{name}\s*$(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S | re.I)
+                  m = re.search(
+                      rf"^#{{2,4}}\s*{name}\s*:?\s*$(.*?)(?=^#{{1,4}}\s|\Z)", text, flags=re.M | re.S | re.I
+                  )
                   return m.group(1) if m else ""
 
               what = section(r"What does this PR do\?")
@@ -57,11 +60,11 @@ jobs:
 
               # 3. AI use section is filled in.
               ai = section("AI use")
-              ticked = lambda label: re.search(rf"^\s*-\s*\[[xX]\]\s*{label}", ai, flags=re.M) is not None
-              no_ai = ticked(r"I did \*\*not\*\* use AI tools")
-              used_ai = ticked(r"I \*\*used\*\* AI tools")
+              ticked = lambda label: re.search(rf"^\s*[-*]\s*\[[xX]\]\s*{label}", ai, flags=re.M | re.I) is not None
+              no_ai = ticked(r"I did (\*\*)?not(\*\*)? use AI tools")
+              used_ai = ticked(r"I (\*\*)?used(\*\*)? AI tools")
               if not ai.strip():
-                  errors.append("The '## AI use' section is missing. Keep it from the PR template.")
+                  errors.append("The 'AI use' section is missing. Copy it from the PR template (link below).")
               else:
                   if no_ai == used_ai:
                       errors.append("AI use: tick exactly one box: 'did not use' or 'used' AI tools.")
@@ -73,8 +76,28 @@ jobs:
                       errors.append("AI use: tick 'I read, understand and can explain every line ...'.")
 
           if errors:
+              branch = ((pr.get("base") or {}).get("repo") or {}).get("default_branch", "main")
+              repo_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ.get('GITHUB_REPOSITORY', '')}"
+              template = f"{repo_url}/blob/{branch}/.github/PULL_REQUEST_TEMPLATE.md"
               for e in errors:
                   print(f"::error::{e}")
-              print("\nSee CONTRIBUTING.md and .github/PULL_REQUEST_TEMPLATE.md. Edit the PR to re-run this check.")
+              print(f"\nHow to fix: edit your PR description (no new commit needed) and paste the template: {template}")
+              summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary:
+                  with open(summary, "a", encoding="utf-8") as f:
+                      f.write("## PR checks: please update your PR description\n\n")
+                      f.write("".join(f"- {e}\n" for e in errors))
+                      f.write(
+                          "\n**How to fix:** edit the PR description on GitHub (no new commit needed); "
+                          f"this check re-runs by itself. Template: {template}\n\n"
+                          "Opened the PR with `gh` or an AI tool? Those skip the template. "
+                          "Next time use `gh pr create --template PULL_REQUEST_TEMPLATE.md`.\n\n"
+                          "The AI use part must look like this (tick one of the first two boxes):\n\n"
+                          "```markdown\n## AI use\n\n"
+                          "- [ ] I did **not** use AI tools for this PR\n"
+                          "- [ ] I **used** AI tools (fill in the next line)\n\n"
+                          "AI tools and what they did: ...\n\n"
+                          "- [ ] I read, understand and can explain every line in this PR, and I tested it myself\n```\n"
+                      )
               sys.exit(1)
           print("PR title and description look good.")
