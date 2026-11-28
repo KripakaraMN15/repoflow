@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/LolPanda2004/repoflow/discussions
+    about: Ask questions and share ideas in GitHub Discussions, not in issues.
+  - name: Security problem
+    url: https://github.com/LolPanda2004/repoflow/security/policy
+    about: Please don't report security problems in public issues. See SECURITY.md.

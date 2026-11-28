@@ -1,0 +1,13 @@
+# Exceptions for scripts/check_no_pro.py
+# Format: <path glob> | <rule id or word> | <reason>
+# Rule ids are printed with each hit, e.g. [W38] or [P3]. Prefer rule ids over
+# words so this file does not spell out Pro names.
+#
+# Not needed (these are not banned): fuzz (FindingSource value in core/models.py),
+# contribute, review, ledger, finding, readiness, guards, dry_run.
+#
+# Example:
+# docs/history.md | W40 | quoting an upstream paper title
+
+src/repoflow/policy/tools.py | W38 | result key name kept stable; Lite value is always {attested: False}
+tests/test_policy.py | W38 | tests read the same result key

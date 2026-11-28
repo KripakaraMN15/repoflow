@@ -1,0 +1,60 @@
+name: Feature request
+description: Suggest a new tool or an improvement.
+title: "[Feature]: "
+labels: ["enhancement", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Open-ended ideas can also start in [Discussions](https://github.com/LolPanda2004/repoflow/discussions).
+
+        RepoFlow Lite is **learn-only**: it helps people understand a repo, follow its rules,
+        run its tests safely and learn from findings. It does not open issues or pull requests
+        for anyone. Requests that change this are likely to be closed.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the situation. "When I try to ..., I can't ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What would you like RepoFlow to do? A new tool, a new option, a better message?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Understand
+        - Contribution policy
+        - Discover
+        - Sandbox
+        - Teach
+        - Docs
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing issues and discussions.
+          required: true
+        - label: This fits the learn-first goal of RepoFlow Lite.
+          required: true
+        - label: I'd like to work on this myself.

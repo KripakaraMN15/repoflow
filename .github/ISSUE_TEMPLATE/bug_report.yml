@@ -1,0 +1,121 @@
+name: Bug report
+description: Something in RepoFlow Lite doesn't work as expected.
+title: "[Bug]: "
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+        Please search [existing issues](https://github.com/LolPanda2004/repoflow/issues) first.
+        Security problems go to [SECURITY.md](https://github.com/LolPanda2004/repoflow/security/policy), not here.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A short, clear description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest steps that show the bug. Include the target repo if it's public.
+      placeholder: |
+        1. Register RepoFlow with `claude mcp add repoflow -- repoflow`
+        2. Ask: "Use repoflow to run the tests of owner/small-repo"
+        3. See error ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Understand (analyze_repo, get_architecture, find_hotspots)
+        - Contribution policy (get_contribution_playbook, check_ai_policy, ...)
+        - Discover (setup_environment, run_tests, run_static_analysis, detect_flaky_tests)
+        - Sandbox (Docker, sandbox_status)
+        - Teach (record_finding, explain_finding, export_report, ...)
+        - Install / server start
+        - Docs
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: tool
+    attributes:
+      label: Tool name
+      description: The RepoFlow tool that failed, if you know it.
+      placeholder: run_tests
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output or logs
+      description: Paste the error message or tool output. Remove tokens and other secrets.
+      render: text
+
+  - type: input
+    id: version
+    attributes:
+      label: RepoFlow version
+      description: "Run: pip show repoflow-mcp"
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: sandbox
+    attributes:
+      label: Sandbox mode (REPOFLOW_SANDBOX)
+      options:
+        - docker (default)
+        - local
+        - "off"
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.4"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 / macOS 15 / Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: MCP client and version
+      placeholder: Claude Code 2.x
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed tokens, passwords and other secrets from the logs.
+          required: true

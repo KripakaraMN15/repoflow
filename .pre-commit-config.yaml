@@ -1,0 +1,20 @@
+# Lite leak protection. Install once: pip install pre-commit && pre-commit install -t pre-commit -t pre-push
+repos:
+  - repo: local
+    hooks:
+      # On commit: check only the staged files (read from the git index).
+      - id: check-no-pro-staged
+        name: no Pro code in Lite (staged files)
+        entry: python scripts/check_no_pro.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      # On push: check every tracked file, since the user pushes.
+      - id: check-no-pro-all
+        name: no Pro code in Lite (whole repo)
+        entry: python scripts/check_no_pro.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
