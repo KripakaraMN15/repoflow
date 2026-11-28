@@ -552,10 +552,6 @@ def activity_stats(repo: str, sample: int = 30, response_sample: int = 8) -> dic
 # ---------------------------------------------------------------- public API
 
 
-def _compact(sec: dict, keys: tuple[str, ...]) -> dict:
-    return {k: sec.get(k) for k in keys}
-
-
 def _build(repo: str, t: _Tree, with_activity: bool) -> dict:
     contrib = _contrib_paths(t)
     docs = _policy_docs(t, contrib)

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from repoflow.core.workspace import rel as _resolved_rel
 
-from .walk import count_lines, is_test_path, iter_files
+from .walk import count_lines, is_test_path
 
 LANGUAGES = {
     ".py": "Python", ".pyi": "Python", ".pyx": "Cython", ".pxd": "Cython",
