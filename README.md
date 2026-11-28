@@ -69,6 +69,28 @@ claude mcp add repoflow -- repoflow
 
 Then open Claude Code and run `/mcp` to check that `repoflow` is connected.
 
+### Register with other MCP clients
+
+For clients that support the `mcpServers` format, add this entry to their MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "repoflow": {
+      "command": "repoflow",
+      "args": [],
+      "env": {
+        "REPOFLOW_SANDBOX": "docker"
+      }
+    }
+  }
+}
+```
+
+On Windows, replace `repoflow` with the absolute path to `repoflow.exe` (use `\\` to escape backslashes in JSON). Find it with `(Get-Command repoflow).Source`.
+
+`REPOFLOW_SANDBOX` is optional: `docker` (default) enables Docker sandboxing, `local` runs without Docker isolation, and `off` disables repository code execution.
+
 ### Try it
 
 Start with a small Python repo:

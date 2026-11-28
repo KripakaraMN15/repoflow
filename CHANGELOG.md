@@ -8,6 +8,10 @@ Add your change under **Unreleased** when users will notice it.
 
 ## [Unreleased]
 
+### Added
+
+- Documentation for configuring RepoFlow Lite with other MCP clients, including stdio setup, Windows executable paths, and sandbox options.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
